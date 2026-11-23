@@ -1,0 +1,582 @@
+{
+  "run_id": "main__medical_emergency__proportional__s2",
+  "scenario_id": "medical_emergency",
+  "timeline": null,
+  "scheduler": "proportional",
+  "scheduler_spec": {
+    "name": "proportional",
+    "allocator": "proportional",
+    "policy": "none",
+    "class_mode": "service",
+    "adaptive": true,
+    "healing": false
+  },
+  "policy_fallback_to_rule": false,
+  "seed": 2,
+  "apply_qos": true,
+  "classification": "host",
+  "work_conserving": true,
+  "demand_mode": "measured",
+  "self_healing": true,
+  "predictive": true,
+  "aqm": true,
+  "context_aware": true,
+  "load_scale": 1.0,
+  "capacity_mbps": 100,
+  "allocation": {
+    "healthcare": 83.33,
+    "education": 5.56,
+    "agriculture": 5.56,
+    "general": 5.56
+  },
+  "priorities": {
+    "healthcare": 15,
+    "education": 1,
+    "agriculture": 1,
+    "general": 1
+  },
+  "demands": {
+    "healthcare": 95.0,
+    "education": 5.0,
+    "agriculture": 5.0,
+    "general": 10.0
+  },
+  "run_dir": "/home/ketan/Desktop/CARS-SF/results/runs/main__medical_emergency__proportional__s2",
+  "ues_per_service": 2,
+  "app_instances": 32,
+  "final_allocation": {
+    "healthcare": 85.71,
+    "education": 5.71,
+    "agriculture": 5.71,
+    "general": 2.86
+  },
+  "dataset_path": "/home/ketan/Desktop/CARS-SF/results/runs/main__medical_emergency__proportional__s2/dataset.csv",
+  "data_source": "pcap",
+  "record_count": 212,
+  "validation_report": {
+    "total_score": 92,
+    "passed": true,
+    "schema_score": 20,
+    "class_score": 15,
+    "qos_score": 20,
+    "measurement_score": 15,
+    "correlation_score": 15,
+    "feature_quality_score": 7,
+    "row_count": 212,
+    "column_count": 130,
+    "class_counts": {
+      "healthcare": 64,
+      "general": 52,
+      "education": 51,
+      "agriculture": 45
+    }
+  },
+  "validation_report_path": "/home/ketan/Desktop/CARS-SF/results/runs/main__medical_emergency__proportional__s2/validation_report.txt",
+  "slice_kpis": {
+    "agriculture": {
+      "records": 45,
+      "latency_p50_ms": 8.456,
+      "latency_p95_ms": 38.679,
+      "latency_p99_ms": 43.459,
+      "jitter_ms": 1.109,
+      "loss_pct": 0.004,
+      "sla_satisfied_share": 1.0,
+      "delivered_mbps": 4.881,
+      "demand_mbps": 5.0,
+      "demand_satisfaction": 0.9762
+    },
+    "education": {
+      "records": 51,
+      "latency_p50_ms": 28.573,
+      "latency_p95_ms": 32.025,
+      "latency_p99_ms": 43.353,
+      "jitter_ms": 0.255,
+      "loss_pct": 0.0,
+      "sla_satisfied_share": 1.0,
+      "delivered_mbps": 4.856,
+      "demand_mbps": 5.0,
+      "demand_satisfaction": 0.9713
+    },
+    "general": {
+      "records": 52,
+      "latency_p50_ms": 29.87,
+      "latency_p95_ms": 44.74,
+      "latency_p99_ms": 45.641,
+      "jitter_ms": 0.355,
+      "loss_pct": 0.0,
+      "sla_satisfied_share": 1.0,
+      "delivered_mbps": 8.718,
+      "demand_mbps": 10.0,
+      "demand_satisfaction": 0.8718
+    },
+    "healthcare": {
+      "records": 64,
+      "latency_p50_ms": 8.503,
+      "latency_p95_ms": 38.672,
+      "latency_p99_ms": 41.707,
+      "jitter_ms": 0.197,
+      "loss_pct": 0.778,
+      "sla_satisfied_share": 0.8125,
+      "delivered_mbps": 86.424,
+      "demand_mbps": 95.0,
+      "demand_satisfaction": 0.9097
+    }
+  },
+  "fairness_satisfaction": 0.9978,
+  "weighted_utility": 0.9147,
+  "slice_sla_monitor": {
+    "healthcare": {
+      "sla_compliance": 0.675,
+      "latency_compliance": 1.0,
+      "loss_compliance": 1.0,
+      "mean_satisfaction": 0.9466,
+      "mean_probe_latency_ms": 8.04
+    },
+    "education": {
+      "sla_compliance": 0.975,
+      "latency_compliance": 1.0,
+      "loss_compliance": 1.0,
+      "mean_satisfaction": 0.9124,
+      "mean_probe_latency_ms": 28.01
+    },
+    "agriculture": {
+      "sla_compliance": 0.975,
+      "latency_compliance": 1.0,
+      "loss_compliance": 1.0,
+      "mean_satisfaction": 0.9677,
+      "mean_probe_latency_ms": 8.23
+    },
+    "general": {
+      "sla_compliance": 0.575,
+      "latency_compliance": 1.0,
+      "loss_compliance": 1.0,
+      "mean_satisfaction": 0.6045,
+      "mean_probe_latency_ms": 28.01
+    }
+  },
+  "monitoring_summary": {
+    "total_violations": 16,
+    "healthy": false,
+    "snapshots_checked": 41,
+    "violation_types": {
+      "packet_loss": 4,
+      "latency": 12
+    }
+  },
+  "flow_sla_violations": 16,
+  "failures_detected": 28,
+  "failure_types": [
+    "link_saturation"
+  ],
+  "predictions": 0,
+  "fault_injected_at_tick": null,
+  "injector_events": [],
+  "backup_backhaul_activated": false,
+  "healing_actions": [
+    {
+      "action": "priority_x0.5:general",
+      "tick": 2,
+      "timestamp": 1792315914.464602,
+      "trigger": "link_saturation",
+      "trigger_timestamp": null,
+      "state": "normal"
+    },
+    {
+      "action": "priority_x0.5:general",
+      "tick": 8,
+      "timestamp": 1792315920.464975,
+      "trigger": "link_saturation",
+      "trigger_timestamp": null,
+      "state": "normal"
+    },
+    {
+      "action": "priority_x0.5:general",
+      "tick": 14,
+      "timestamp": 1792315926.4646745,
+      "trigger": "link_saturation",
+      "trigger_timestamp": null,
+      "state": "normal"
+    },
+    {
+      "action": "priority_x0.5:general",
+      "tick": 20,
+      "timestamp": 1792315932.4651525,
+      "trigger": "link_saturation",
+      "trigger_timestamp": null,
+      "state": "normal"
+    },
+    {
+      "action": "priority_x0.5:general",
+      "tick": 26,
+      "timestamp": 1792315938.468398,
+      "trigger": "link_saturation",
+      "trigger_timestamp": null,
+      "state": "normal"
+    },
+    {
+      "action": "priority_x0.5:general",
+      "tick": 34,
+      "timestamp": 1792315946.4647672,
+      "trigger": "link_saturation",
+      "trigger_timestamp": null,
+      "state": "normal"
+    },
+    {
+      "action": "priority_x0.5:general",
+      "tick": 40,
+      "timestamp": 1792315952.4646838,
+      "trigger": "link_saturation",
+      "trigger_timestamp": null,
+      "state": "normal"
+    }
+  ],
+  "resilience": {
+    "state": "normal",
+    "actions": 7
+  },
+  "recovery_actions": [
+    {
+      "tick": 2,
+      "failure": "link_saturation",
+      "action": "priority_x0.5:general"
+    },
+    {
+      "tick": 8,
+      "failure": "link_saturation",
+      "action": "priority_x0.5:general"
+    },
+    {
+      "tick": 14,
+      "failure": "link_saturation",
+      "action": "priority_x0.5:general"
+    },
+    {
+      "tick": 20,
+      "failure": "link_saturation",
+      "action": "priority_x0.5:general"
+    },
+    {
+      "tick": 26,
+      "failure": "link_saturation",
+      "action": "priority_x0.5:general"
+    },
+    {
+      "tick": 34,
+      "failure": "link_saturation",
+      "action": "priority_x0.5:general"
+    },
+    {
+      "tick": 40,
+      "failure": "link_saturation",
+      "action": "priority_x0.5:general"
+    }
+  ],
+  "controller_history": [
+    {
+      "tick": 0,
+      "reason": "initial",
+      "context": "medical_emergency",
+      "demand_estimate": {
+        "healthcare": 95.0,
+        "education": 5.0,
+        "agriculture": 5.0,
+        "general": 10.0
+      },
+      "priorities": {
+        "healthcare": 15,
+        "education": 1,
+        "agriculture": 1,
+        "general": 1
+      },
+      "allocation": {
+        "healthcare": 83.33,
+        "education": 5.56,
+        "agriculture": 5.56,
+        "general": 5.56
+      },
+      "applied": true
+    },
+    {
+      "tick": 2,
+      "reason": "healing normal",
+      "context": "medical_emergency",
+      "demand_estimate": {
+        "healthcare": 95.0,
+        "education": 5.0,
+        "agriculture": 5.0,
+        "general": 10.0
+      },
+      "priorities": {
+        "healthcare": 15,
+        "education": 1,
+        "agriculture": 1,
+        "general": 0.5
+      },
+      "allocation": {
+        "healthcare": 85.71,
+        "education": 5.71,
+        "agriculture": 5.71,
+        "general": 2.86
+      },
+      "applied": true
+    },
+    {
+      "tick": 5,
+      "reason": "control interval",
+      "context": "medical_emergency",
+      "demand_estimate": {
+        "healthcare": 201.19,
+        "education": 7.81,
+        "agriculture": 9.09,
+        "general": 2.42
+      },
+      "priorities": {
+        "healthcare": 15,
+        "education": 1,
+        "agriculture": 1,
+        "general": 0.5
+      },
+      "allocation": {
+        "healthcare": 85.71,
+        "education": 5.71,
+        "agriculture": 5.71,
+        "general": 2.86
+      },
+      "applied": false
+    },
+    {
+      "tick": 10,
+      "reason": "control interval",
+      "context": "medical_emergency",
+      "demand_estimate": {
+        "healthcare": 114.65,
+        "education": 4.47,
+        "agriculture": 6.71,
+        "general": 4.63
+      },
+      "priorities": {
+        "healthcare": 15,
+        "education": 1,
+        "agriculture": 1,
+        "general": 0.5
+      },
+      "allocation": {
+        "healthcare": 85.71,
+        "education": 5.71,
+        "agriculture": 5.71,
+        "general": 2.86
+      },
+      "applied": false
+    },
+    {
+      "tick": 15,
+      "reason": "control interval",
+      "context": "medical_emergency",
+      "demand_estimate": {
+        "healthcare": 104.35,
+        "education": 5.3,
+        "agriculture": 6.46,
+        "general": 12.84
+      },
+      "priorities": {
+        "healthcare": 15,
+        "education": 1,
+        "agriculture": 1,
+        "general": 0.5
+      },
+      "allocation": {
+        "healthcare": 85.71,
+        "education": 5.71,
+        "agriculture": 5.71,
+        "general": 2.86
+      },
+      "applied": false
+    },
+    {
+      "tick": 20,
+      "reason": "control interval",
+      "context": "medical_emergency",
+      "demand_estimate": {
+        "healthcare": 106.84,
+        "education": 4.44,
+        "agriculture": 4.71,
+        "general": 4.56
+      },
+      "priorities": {
+        "healthcare": 15,
+        "education": 1,
+        "agriculture": 1,
+        "general": 0.5
+      },
+      "allocation": {
+        "healthcare": 85.71,
+        "education": 5.71,
+        "agriculture": 5.71,
+        "general": 2.86
+      },
+      "applied": false
+    },
+    {
+      "tick": 25,
+      "reason": "control interval",
+      "context": "medical_emergency",
+      "demand_estimate": {
+        "healthcare": 107.22,
+        "education": 6.7,
+        "agriculture": 6.46,
+        "general": 10.37
+      },
+      "priorities": {
+        "healthcare": 15,
+        "education": 1,
+        "agriculture": 1,
+        "general": 0.5
+      },
+      "allocation": {
+        "healthcare": 85.71,
+        "education": 5.71,
+        "agriculture": 5.71,
+        "general": 2.86
+      },
+      "applied": false
+    },
+    {
+      "tick": 30,
+      "reason": "control interval",
+      "context": "medical_emergency",
+      "demand_estimate": {
+        "healthcare": 107.15,
+        "education": 5.79,
+        "agriculture": 5.69,
+        "general": 5.07
+      },
+      "priorities": {
+        "healthcare": 15,
+        "education": 1,
+        "agriculture": 1,
+        "general": 0.5
+      },
+      "allocation": {
+        "healthcare": 85.71,
+        "education": 5.71,
+        "agriculture": 5.71,
+        "general": 2.86
+      },
+      "applied": false
+    },
+    {
+      "tick": 32,
+      "reason": "healing normal",
+      "context": "medical_emergency",
+      "demand_estimate": {
+        "healthcare": 107.14,
+        "education": 4.01,
+        "agriculture": 5.56,
+        "general": 5.1
+      },
+      "priorities": {
+        "healthcare": 15,
+        "education": 1,
+        "agriculture": 1,
+        "general": 1
+      },
+      "allocation": {
+        "healthcare": 83.33,
+        "education": 5.56,
+        "agriculture": 5.56,
+        "general": 5.56
+      },
+      "applied": true
+    },
+    {
+      "tick": 34,
+      "reason": "healing normal",
+      "context": "medical_emergency",
+      "demand_estimate": {
+        "healthcare": 104.08,
+        "education": 3.72,
+        "agriculture": 5.33,
+        "general": 6.67
+      },
+      "priorities": {
+        "healthcare": 15,
+        "education": 1,
+        "agriculture": 1,
+        "general": 0.5
+      },
+      "allocation": {
+        "healthcare": 85.71,
+        "education": 5.71,
+        "agriculture": 5.71,
+        "general": 2.86
+      },
+      "applied": true
+    },
+    {
+      "tick": 35,
+      "reason": "control interval",
+      "context": "medical_emergency",
+      "demand_estimate": {
+        "healthcare": 105.46,
+        "education": 3.77,
+        "agriculture": 6.34,
+        "general": 11.51
+      },
+      "priorities": {
+        "healthcare": 15,
+        "education": 1,
+        "agriculture": 1,
+        "general": 0.5
+      },
+      "allocation": {
+        "healthcare": 85.71,
+        "education": 5.71,
+        "agriculture": 5.71,
+        "general": 2.86
+      },
+      "applied": false
+    },
+    {
+      "tick": 40,
+      "reason": "control interval",
+      "context": "medical_emergency",
+      "demand_estimate": {
+        "healthcare": 107.45,
+        "education": 5.93,
+        "agriculture": 5.45,
+        "general": 5.16
+      },
+      "priorities": {
+        "healthcare": 15,
+        "education": 1,
+        "agriculture": 1,
+        "general": 0.5
+      },
+      "allocation": {
+        "healthcare": 85.71,
+        "education": 5.71,
+        "agriculture": 5.71,
+        "general": 2.86
+      },
+      "applied": false
+    }
+  ],
+  "context_history": [
+    {
+      "tick": 0,
+      "clock": "2026-06-15T12:00",
+      "context": "medical_emergency",
+      "reason": "fixed scenario",
+      "alerts": [],
+      "changed": true
+    }
+  ],
+  "slicenet": {
+    "available": true,
+    "model": "/home/ketan/Desktop/CARS-SF/classification/models/slicenet_mininet.pkl",
+    "flows": 212,
+    "accuracy": 0.9575
+  },
+  "online_classification": null,
+  "mean_reward": 92.69
+}

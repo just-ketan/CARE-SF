@@ -1,0 +1,443 @@
+{
+  "run_id": "main__disaster__tgpp__s3",
+  "scenario_id": "disaster",
+  "timeline": null,
+  "scheduler": "tgpp",
+  "scheduler_spec": {
+    "name": "tgpp",
+    "allocator": "tgpp",
+    "policy": "none",
+    "class_mode": "tgpp",
+    "adaptive": false,
+    "healing": false
+  },
+  "policy_fallback_to_rule": false,
+  "seed": 3,
+  "apply_qos": true,
+  "classification": "host",
+  "work_conserving": true,
+  "demand_mode": "measured",
+  "self_healing": true,
+  "predictive": true,
+  "aqm": true,
+  "context_aware": true,
+  "load_scale": 1.0,
+  "switch": "LinuxBridge",
+  "capacity_mbps": 100,
+  "allocation": {
+    "URLLC": 20.0,
+    "eMBB": 70.0,
+    "mMTC": 10.0
+  },
+  "priorities": {
+    "healthcare": 10.0,
+    "education": 1.0,
+    "agriculture": 1.0,
+    "general": 1.0
+  },
+  "demands": {
+    "healthcare": 90.0,
+    "education": 5.0,
+    "agriculture": 5.0,
+    "general": 20.0
+  },
+  "run_dir": "/home/ketan/Desktop/CARS-SF/results/runs/main__disaster__tgpp__s3",
+  "ues_per_service": 2,
+  "app_instances": 32,
+  "final_allocation": {
+    "URLLC": 20.0,
+    "eMBB": 70.0,
+    "mMTC": 10.0
+  },
+  "dataset_path": "/home/ketan/Desktop/CARS-SF/results/runs/main__disaster__tgpp__s3/dataset.csv",
+  "data_source": "pcap",
+  "contract": {
+    "source": "mininet_measured",
+    "rows": 219,
+    "ok": true,
+    "errors": []
+  },
+  "rl_transitions": {
+    "transitions": 1,
+    "learnable": 1,
+    "unverified": 0,
+    "failed_enforcement": 0,
+    "mean_reward": 95.364
+  },
+  "controller_reactions": [],
+  "policy_learning": null,
+  "record_count": 219,
+  "validation_report": {
+    "total_score": 83,
+    "passed": true,
+    "schema_score": 20,
+    "class_score": 15,
+    "qos_score": 20,
+    "measurement_score": 15,
+    "correlation_score": 5,
+    "feature_quality_score": 8,
+    "row_count": 219,
+    "column_count": 133,
+    "class_counts": {
+      "healthcare": 64,
+      "general": 58,
+      "education": 51,
+      "agriculture": 46
+    }
+  },
+  "validation_report_path": "/home/ketan/Desktop/CARS-SF/results/runs/main__disaster__tgpp__s3/validation_report.txt",
+  "slice_kpis": {
+    "agriculture": {
+      "records": 46,
+      "latency_p50_ms": 8.016,
+      "latency_p95_ms": 10.407,
+      "latency_p99_ms": 11.16,
+      "jitter_ms": 0.067,
+      "loss_pct": 0.0,
+      "sla_satisfied_share": 1.0,
+      "delivered_mbps": 5.077,
+      "demand_mbps": 5.0,
+      "demand_satisfaction": 1.0
+    },
+    "education": {
+      "records": 51,
+      "latency_p50_ms": 28.623,
+      "latency_p95_ms": 35.06,
+      "latency_p99_ms": 54.963,
+      "jitter_ms": 0.307,
+      "loss_pct": 0.012,
+      "sla_satisfied_share": 1.0,
+      "delivered_mbps": 5.041,
+      "demand_mbps": 5.0,
+      "demand_satisfaction": 1.0
+    },
+    "general": {
+      "records": 58,
+      "latency_p50_ms": 29.618,
+      "latency_p95_ms": 75.241,
+      "latency_p99_ms": 132.824,
+      "jitter_ms": 0.397,
+      "loss_pct": 0.048,
+      "sla_satisfied_share": 1.0,
+      "delivered_mbps": 18.081,
+      "demand_mbps": 20.0,
+      "demand_satisfaction": 0.9041
+    },
+    "healthcare": {
+      "records": 64,
+      "latency_p50_ms": 10.678,
+      "latency_p95_ms": 42.184,
+      "latency_p99_ms": 42.523,
+      "jitter_ms": 0.835,
+      "loss_pct": 1.488,
+      "sla_satisfied_share": 0.6094,
+      "delivered_mbps": 90.819,
+      "demand_mbps": 90.0,
+      "demand_satisfaction": 1.0
+    }
+  },
+  "fairness_satisfaction": 0.9982,
+  "weighted_utility": 0.9926,
+  "slice_sla_monitor": {
+    "healthcare": {
+      "sla_compliance": 0.95,
+      "latency_compliance": 1.0,
+      "loss_compliance": 1.0,
+      "mean_satisfaction": 0.9757,
+      "mean_probe_latency_ms": 8.03
+    },
+    "education": {
+      "sla_compliance": 1.0,
+      "latency_compliance": 1.0,
+      "loss_compliance": 1.0,
+      "mean_satisfaction": 0.9217,
+      "mean_probe_latency_ms": 28.06
+    },
+    "agriculture": {
+      "sla_compliance": 0.975,
+      "latency_compliance": 1.0,
+      "loss_compliance": 1.0,
+      "mean_satisfaction": 0.9646,
+      "mean_probe_latency_ms": 8.03
+    },
+    "general": {
+      "sla_compliance": 0.75,
+      "latency_compliance": 1.0,
+      "loss_compliance": 1.0,
+      "mean_satisfaction": 0.7636,
+      "mean_probe_latency_ms": 28.06
+    }
+  },
+  "monitoring_summary": {
+    "total_violations": 54,
+    "healthy": false,
+    "snapshots_checked": 41,
+    "violation_types": {
+      "queue_overflow": 32,
+      "packet_loss": 6,
+      "latency": 16
+    }
+  },
+  "flow_sla_violations": 23,
+  "failures_detected": 69,
+  "failure_types": [
+    "congestion",
+    "link_saturation"
+  ],
+  "predictions": 0,
+  "fault_injected_at_tick": null,
+  "injector_events": [],
+  "backup_backhaul_activated": false,
+  "healing_actions": [
+    {
+      "action": "priority_x0.5:general",
+      "tick": 2,
+      "timestamp": 1792488198.4422648,
+      "trigger": "link_saturation",
+      "trigger_timestamp": null,
+      "state": "normal"
+    },
+    {
+      "action": "priority_x2:healthcare",
+      "tick": 3,
+      "timestamp": 1792488199.4443612,
+      "trigger": "congestion",
+      "trigger_timestamp": null,
+      "state": "normal"
+    },
+    {
+      "action": "priority_x0.5:general",
+      "tick": 8,
+      "timestamp": 1792488204.43119,
+      "trigger": "link_saturation",
+      "trigger_timestamp": null,
+      "state": "normal"
+    },
+    {
+      "action": "priority_x2:healthcare",
+      "tick": 9,
+      "timestamp": 1792488205.4312596,
+      "trigger": "congestion",
+      "trigger_timestamp": null,
+      "state": "normal"
+    },
+    {
+      "action": "priority_x0.5:general",
+      "tick": 14,
+      "timestamp": 1792488210.4316306,
+      "trigger": "link_saturation",
+      "trigger_timestamp": null,
+      "state": "normal"
+    },
+    {
+      "action": "priority_x2:healthcare",
+      "tick": 15,
+      "timestamp": 1792488211.4326575,
+      "trigger": "congestion",
+      "trigger_timestamp": null,
+      "state": "normal"
+    },
+    {
+      "action": "priority_x0.5:general",
+      "tick": 20,
+      "timestamp": 1792488216.4391446,
+      "trigger": "link_saturation",
+      "trigger_timestamp": null,
+      "state": "normal"
+    },
+    {
+      "action": "priority_x2:healthcare",
+      "tick": 21,
+      "timestamp": 1792488217.4418166,
+      "trigger": "congestion",
+      "trigger_timestamp": null,
+      "state": "normal"
+    },
+    {
+      "action": "priority_x0.5:general",
+      "tick": 26,
+      "timestamp": 1792488222.4311717,
+      "trigger": "link_saturation",
+      "trigger_timestamp": null,
+      "state": "normal"
+    },
+    {
+      "action": "priority_x2:healthcare",
+      "tick": 27,
+      "timestamp": 1792488223.431526,
+      "trigger": "congestion",
+      "trigger_timestamp": null,
+      "state": "normal"
+    },
+    {
+      "action": "priority_x0.5:general",
+      "tick": 32,
+      "timestamp": 1792488228.430268,
+      "trigger": "link_saturation",
+      "trigger_timestamp": null,
+      "state": "normal"
+    },
+    {
+      "action": "priority_x2:healthcare",
+      "tick": 33,
+      "timestamp": 1792488229.4367218,
+      "trigger": "congestion",
+      "trigger_timestamp": null,
+      "state": "normal"
+    },
+    {
+      "action": "priority_x0.5:general",
+      "tick": 38,
+      "timestamp": 1792488234.4371505,
+      "trigger": "link_saturation",
+      "trigger_timestamp": null,
+      "state": "normal"
+    },
+    {
+      "action": "priority_x2:healthcare",
+      "tick": 39,
+      "timestamp": 1792488235.439906,
+      "trigger": "congestion",
+      "trigger_timestamp": null,
+      "state": "normal"
+    }
+  ],
+  "resilience": {
+    "state": "normal",
+    "actions": 14
+  },
+  "recovery_actions": [
+    {
+      "tick": 2,
+      "failure": "link_saturation",
+      "action": "priority_x0.5:general"
+    },
+    {
+      "tick": 3,
+      "failure": "congestion",
+      "action": "priority_x2:healthcare"
+    },
+    {
+      "tick": 8,
+      "failure": "link_saturation",
+      "action": "priority_x0.5:general"
+    },
+    {
+      "tick": 9,
+      "failure": "congestion",
+      "action": "priority_x2:healthcare"
+    },
+    {
+      "tick": 14,
+      "failure": "link_saturation",
+      "action": "priority_x0.5:general"
+    },
+    {
+      "tick": 15,
+      "failure": "congestion",
+      "action": "priority_x2:healthcare"
+    },
+    {
+      "tick": 20,
+      "failure": "link_saturation",
+      "action": "priority_x0.5:general"
+    },
+    {
+      "tick": 21,
+      "failure": "congestion",
+      "action": "priority_x2:healthcare"
+    },
+    {
+      "tick": 26,
+      "failure": "link_saturation",
+      "action": "priority_x0.5:general"
+    },
+    {
+      "tick": 27,
+      "failure": "congestion",
+      "action": "priority_x2:healthcare"
+    },
+    {
+      "tick": 32,
+      "failure": "link_saturation",
+      "action": "priority_x0.5:general"
+    },
+    {
+      "tick": 33,
+      "failure": "congestion",
+      "action": "priority_x2:healthcare"
+    },
+    {
+      "tick": 38,
+      "failure": "link_saturation",
+      "action": "priority_x0.5:general"
+    },
+    {
+      "tick": 39,
+      "failure": "congestion",
+      "action": "priority_x2:healthcare"
+    }
+  ],
+  "controller_history": [
+    {
+      "tick": 0,
+      "reason": "initial",
+      "context": "disaster",
+      "demand_estimate": {
+        "healthcare": 90,
+        "education": 5,
+        "agriculture": 5,
+        "general": 20
+      },
+      "priorities": {
+        "healthcare": 10.0,
+        "education": 1.0,
+        "agriculture": 1.0,
+        "general": 1.0
+      },
+      "allocation": {
+        "URLLC": 20.0,
+        "eMBB": 70.0,
+        "mMTC": 10.0
+      },
+      "applied": true,
+      "enforcement": {
+        "verified": true,
+        "failures": [],
+        "mismatches": []
+      }
+    }
+  ],
+  "telemetry_health_summary": {
+    "ticks": 40,
+    "ticks_with_missing_counters": 0,
+    "ticks_with_stale_probes": 0,
+    "ticks_tc_unavailable": 0
+  },
+  "enforcement_summary": {
+    "decisions_applied": 1,
+    "verified": 1,
+    "failed": 0,
+    "unverifiable": 0
+  },
+  "context_history": [
+    {
+      "tick": 0,
+      "clock": "2026-06-15T12:00",
+      "context": "disaster",
+      "reason": "fixed scenario",
+      "alerts": [],
+      "changed": true,
+      "load_scale": null,
+      "load_changed": false
+    }
+  ],
+  "slicenet": {
+    "available": true,
+    "model": "/home/ketan/Desktop/CARS-SF/classification/models/slicenet_mininet.pkl",
+    "flows": 219,
+    "accuracy": 0.9543
+  },
+  "online_classification": null,
+  "mean_reward": 95.36
+}

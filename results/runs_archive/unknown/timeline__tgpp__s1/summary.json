@@ -1,0 +1,327 @@
+{
+  "run_id": "timeline__tgpp__s1",
+  "scenario_id": "rural_day",
+  "timeline": "rural_day",
+  "scheduler": "tgpp",
+  "scheduler_spec": {
+    "name": "tgpp",
+    "allocator": "tgpp",
+    "policy": "none",
+    "class_mode": "tgpp",
+    "adaptive": false,
+    "healing": false
+  },
+  "policy_fallback_to_rule": false,
+  "seed": 1,
+  "apply_qos": true,
+  "classification": "host",
+  "work_conserving": true,
+  "demand_mode": "measured",
+  "self_healing": true,
+  "predictive": true,
+  "aqm": true,
+  "context_aware": true,
+  "load_scale": 1.0,
+  "capacity_mbps": 100,
+  "allocation": {
+    "URLLC": 20.0,
+    "eMBB": 70.0,
+    "mMTC": 10.0
+  },
+  "priorities": {
+    "healthcare": 5,
+    "education": 3,
+    "agriculture": 5,
+    "general": 1
+  },
+  "demands": {
+    "healthcare": 5.0,
+    "education": 20.0,
+    "agriculture": 80.0,
+    "general": 50.0
+  },
+  "run_dir": "/home/ketan/Desktop/CARS-SF/results/runs/timeline__tgpp__s1",
+  "ues_per_service": 2,
+  "app_instances": 128,
+  "final_allocation": {
+    "URLLC": 20.0,
+    "eMBB": 70.0,
+    "mMTC": 10.0
+  },
+  "dataset_path": "/home/ketan/Desktop/CARS-SF/results/runs/timeline__tgpp__s1/dataset.csv",
+  "data_source": "pcap",
+  "record_count": 238,
+  "validation_report": {
+    "total_score": 84,
+    "passed": true,
+    "schema_score": 20,
+    "class_score": 15,
+    "qos_score": 20,
+    "measurement_score": 15,
+    "correlation_score": 5,
+    "feature_quality_score": 9,
+    "row_count": 238,
+    "column_count": 130,
+    "class_counts": {
+      "healthcare": 64,
+      "general": 64,
+      "education": 63,
+      "agriculture": 47
+    }
+  },
+  "validation_report_path": "/home/ketan/Desktop/CARS-SF/results/runs/timeline__tgpp__s1/validation_report.txt",
+  "slice_kpis": {
+    "agriculture": {
+      "records": 47,
+      "latency_p50_ms": 8.017,
+      "latency_p95_ms": 28.518,
+      "latency_p99_ms": 32.946,
+      "jitter_ms": 0.096,
+      "loss_pct": 0.012,
+      "sla_satisfied_share": 1.0,
+      "delivered_mbps": 19.544,
+      "demand_mbps": 18.78,
+      "demand_satisfaction": 1.0
+    },
+    "education": {
+      "records": 63,
+      "latency_p50_ms": 37.142,
+      "latency_p95_ms": 152.165,
+      "latency_p99_ms": 156.45,
+      "jitter_ms": 1.162,
+      "loss_pct": 0.207,
+      "sla_satisfied_share": 1.0,
+      "delivered_mbps": 32.962,
+      "demand_mbps": 49.268,
+      "demand_satisfaction": 0.669
+    },
+    "general": {
+      "records": 64,
+      "latency_p50_ms": 32.84,
+      "latency_p95_ms": 158.889,
+      "latency_p99_ms": 182.882,
+      "jitter_ms": 1.165,
+      "loss_pct": 0.265,
+      "sla_satisfied_share": 1.0,
+      "delivered_mbps": 28.897,
+      "demand_mbps": 41.22,
+      "demand_satisfaction": 0.701
+    },
+    "healthcare": {
+      "records": 64,
+      "latency_p50_ms": 8.075,
+      "latency_p95_ms": 40.016,
+      "latency_p99_ms": 41.315,
+      "jitter_ms": 0.124,
+      "loss_pct": 0.146,
+      "sla_satisfied_share": 0.9688,
+      "delivered_mbps": 32.601,
+      "demand_mbps": 29.878,
+      "demand_satisfaction": 1.0
+    }
+  },
+  "fairness_satisfaction": 0.9661,
+  "weighted_utility": 0.9077,
+  "slice_sla_monitor": {
+    "healthcare": {
+      "sla_compliance": 0.825,
+      "latency_compliance": 1.0,
+      "loss_compliance": 1.0,
+      "mean_satisfaction": 0.9159,
+      "mean_probe_latency_ms": 8.07
+    },
+    "education": {
+      "sla_compliance": 0.475,
+      "latency_compliance": 1.0,
+      "loss_compliance": 1.0,
+      "mean_satisfaction": 0.7644,
+      "mean_probe_latency_ms": 28.07
+    },
+    "agriculture": {
+      "sla_compliance": 0.875,
+      "latency_compliance": 1.0,
+      "loss_compliance": 1.0,
+      "mean_satisfaction": 0.9234,
+      "mean_probe_latency_ms": 8.07
+    },
+    "general": {
+      "sla_compliance": 0.85,
+      "latency_compliance": 1.0,
+      "loss_compliance": 1.0,
+      "mean_satisfaction": 0.7068,
+      "mean_probe_latency_ms": 28.07
+    }
+  },
+  "monitoring_summary": {
+    "total_violations": 6,
+    "healthy": false,
+    "snapshots_checked": 41,
+    "violation_types": {
+      "latency": 6
+    }
+  },
+  "flow_sla_violations": 6,
+  "failures_detected": 16,
+  "failure_types": [
+    "link_saturation"
+  ],
+  "predictions": 0,
+  "fault_injected_at_tick": null,
+  "injector_events": [],
+  "backup_backhaul_activated": false,
+  "healing_actions": [
+    {
+      "action": "priority_x0.5:general",
+      "tick": 4,
+      "timestamp": 1792324125.3353026,
+      "trigger": "link_saturation",
+      "trigger_timestamp": null,
+      "state": "normal"
+    },
+    {
+      "action": "priority_x0.5:general",
+      "tick": 10,
+      "timestamp": 1792324131.37315,
+      "trigger": "link_saturation",
+      "trigger_timestamp": null,
+      "state": "normal"
+    },
+    {
+      "action": "priority_x0.5:general",
+      "tick": 16,
+      "timestamp": 1792324137.3343596,
+      "trigger": "link_saturation",
+      "trigger_timestamp": null,
+      "state": "normal"
+    },
+    {
+      "action": "priority_x0.5:general",
+      "tick": 22,
+      "timestamp": 1792324143.3344932,
+      "trigger": "link_saturation",
+      "trigger_timestamp": null,
+      "state": "normal"
+    },
+    {
+      "action": "priority_x0.5:general",
+      "tick": 30,
+      "timestamp": 1792324151.3346238,
+      "trigger": "link_saturation",
+      "trigger_timestamp": null,
+      "state": "normal"
+    },
+    {
+      "action": "priority_x0.5:general",
+      "tick": 37,
+      "timestamp": 1792324158.3383217,
+      "trigger": "link_saturation",
+      "trigger_timestamp": null,
+      "state": "normal"
+    }
+  ],
+  "resilience": {
+    "state": "normal",
+    "actions": 6
+  },
+  "recovery_actions": [
+    {
+      "tick": 4,
+      "failure": "link_saturation",
+      "action": "priority_x0.5:general"
+    },
+    {
+      "tick": 10,
+      "failure": "link_saturation",
+      "action": "priority_x0.5:general"
+    },
+    {
+      "tick": 16,
+      "failure": "link_saturation",
+      "action": "priority_x0.5:general"
+    },
+    {
+      "tick": 22,
+      "failure": "link_saturation",
+      "action": "priority_x0.5:general"
+    },
+    {
+      "tick": 30,
+      "failure": "link_saturation",
+      "action": "priority_x0.5:general"
+    },
+    {
+      "tick": 37,
+      "failure": "link_saturation",
+      "action": "priority_x0.5:general"
+    }
+  ],
+  "controller_history": [
+    {
+      "tick": 0,
+      "reason": "initial",
+      "context": "harvest",
+      "demand_estimate": {
+        "healthcare": 5.0,
+        "education": 20.0,
+        "agriculture": 80.0,
+        "general": 50.0
+      },
+      "priorities": {
+        "healthcare": 5,
+        "education": 3,
+        "agriculture": 5,
+        "general": 1
+      },
+      "allocation": {
+        "URLLC": 20.0,
+        "eMBB": 70.0,
+        "mMTC": 10.0
+      },
+      "applied": true
+    }
+  ],
+  "context_history": [
+    {
+      "tick": 0,
+      "clock": "2026-10-19T07:00",
+      "context": "harvest",
+      "reason": "harvest season",
+      "alerts": [],
+      "changed": true
+    },
+    {
+      "tick": 6,
+      "clock": "2026-10-19T08:00",
+      "context": "school",
+      "reason": "school hours",
+      "alerts": [],
+      "changed": true
+    },
+    {
+      "tick": 12,
+      "clock": "2026-10-19T09:00",
+      "context": "disaster",
+      "reason": "alert: flood",
+      "alerts": [
+        "flood"
+      ],
+      "changed": true
+    },
+    {
+      "tick": 24,
+      "clock": "2026-10-19T11:00",
+      "context": "school",
+      "reason": "school hours",
+      "alerts": [],
+      "changed": true
+    }
+  ],
+  "slicenet": {
+    "available": true,
+    "model": "/home/ketan/Desktop/CARS-SF/classification/models/slicenet_mininet.pkl",
+    "flows": 238,
+    "accuracy": 0.9202
+  },
+  "online_classification": null,
+  "mean_reward": 0.0
+}

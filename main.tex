@@ -1,0 +1,404 @@
+
+\documentclass[journal]{IEEEtran}
+
+\usepackage{graphicx}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs,array}
+\usepackage{cite,url}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,calc}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.17}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+
+\title{Service-Aware Slicing and Verified Recovery for Rural 5G Transport: The CARS-SF Framework}
+
+\author{\IEEEauthorblockN{Bammidi Ketan Rao}
+	\IEEEauthorblockA{ketanbammidi.252cs006@nitk.edu.in}}
+
+\begin{document}
+	
+	\maketitle
+	
+	\begin{abstract}
+		Rural private 5G networks have to support different services using limited bandwidth and backhaul capacity. These services have different needs for delay, packet loss, and bandwidth, and their demands can change over time. This paper presents CARS-SF, a framework that aims to manage these services, monitor their performance, and recover from network failures. It combines a synthetic dataset, Mininet experiments, a SliceNet traffic classifier, per-direction HTB/fq\_codel queue management, QoS monitoring, and link recovery. It also uses Open5GS and UERANSIM to test the 5G core and user plane. The evaluation includes a 540-run Mininet study, 33 OVS-based validation runs, held-out traffic classification tests, and a separate 160-run 5G-core study covering four service classes and eight scenarios. The results show that QoS-based allocation can improve healthcare SLA satisfaction in some emergency situations. For example, in the disaster scenario, healthcare satisfaction increases from 0.77 to 0.92. However, the overall improvement across the main comparison is not statistically significant after correction, and lower-priority services can also lose performance. The self-healing mechanism reduces the average core-bound outage by about 10 seconds compared with a setup without healing. The live reinforcement learning system does not show a measurable improvement over the QoS-based approach. The 5G evaluation also shows no measurable improvement from RL. These results show that some transport-level improvements are possible, but the framework does not guarantee that all services meet their SLAs. It also does not control radio resources or claim full standards compliance.
+	\end{abstract}
+	
+	\begin{IEEEkeywords}
+		5G, rural networks, network slicing, QoS, traffic classification, self-healing, reinforcement learning
+	\end{IEEEkeywords}
+	
+	\section{Introduction}
+	
+	Rural networks often have limited infrastructure, which makes it difficult to maintain reliable connectivity. They may depend on shared network links and long backhaul connections with limited capacity. When many services use the same link, they compete for the available bandwidth. A failure in the backhaul can also interrupt services that depend on the network core. This becomes a bigger problem when services such as healthcare, education, agriculture, and general Internet access all have to share the same network.
+	
+	5G provides ways to support different services with different network requirements \cite{andrews2014,mckeown2008}. Network slicing allows a network to be divided into logical parts so that different services can receive different treatment. However, creating these slices alone does not solve the problem. The network must also identify the traffic, decide how much bandwidth each service needs, check whether the allocation is working, and respond when a link fails \cite{foukas2017,ordonez2017,3gpp28530}.
+	
+	This work focuses on three main problems. The first is network continuity. Rural networks may face link failures or poor backhaul conditions. The system must detect these problems, switch to another available path when possible, and check whether the connection has been restored.
+	
+	The second problem is that different services have different QoS needs. Healthcare services may need low delay and packet loss, while education services may need enough bandwidth for classes and other learning activities. Agriculture may use small sensor messages as well as large data transfers, while general Internet traffic may have more relaxed requirements. If all these services receive bandwidth in the same way, some of them may fail to meet their required QoS levels.
+	
+	The third problem is changing network demand. A fixed bandwidth allocation may work in one situation but fail when the demand changes. For example, a disaster may increase the need for healthcare services, while a school day may increase the demand for education. The network must be able to adjust its allocation based on the current situation. However, making changes without checking actual network conditions can also lead to poor decisions. This makes traffic monitoring and safe resource allocation important.
+	
+	To study these problems, this paper presents CARS-SF (Context-Aware Rural Service Slicing Framework). It brings together traffic generation, context and scenario handling, traffic classification, demand estimation, bandwidth allocation, QoS monitoring, and failure recovery. The framework identifies the service to which a flow belongs, decides how bandwidth should be shared, applies the allocation to the network, and checks whether the changes have taken effect. It also monitors link conditions and tries to recover from supported network failures.
+	
+	CARS-SF is tested using two setups. The first uses Mininet to create and test a rural network, including experiments with Open vSwitch (OVS). The second uses Open5GS and UERANSIM to test the 5G core and user plane. The radio part in this setup is simulated. The framework applies QoS rules at the transport and user-plane interfaces; it does not control radio resources or schedule radio resource blocks.
+	
+	The main contributions of this work are:
+	
+	\begin{enumerate}
+		\item A test setup for studying rural service slicing using Mininet, OVS, and a 5G core deployment. It also provides shared data formats and records the experimental conditions.
+		
+		\item A traffic classification system that identifies services from measured flow information and connects them to the correct transport-level rules.
+		
+		\item A bandwidth allocation and monitoring system that considers service requirements, checks whether the network applied the requested changes, and handles supported link failures.
+		
+		\item An evaluation of the complete framework across different services and network scenarios. It reports both the improvements achieved and the methods that did not show measurable benefits.
+	\end{enumerate}
+	
+	The rest of this paper is organized as follows. Section II discusses related work on network slicing, rural connectivity, traffic classification, QoS, and network recovery. Section III explains the CARS-SF architecture and its implementation. Section IV describes the experiments and discusses their results. Section V presents the conclusion and future work.
+	
+	\section{Related Work}
+	
+	\subsection{Rural Connectivity and Continuity}
+	
+	Rural networks still face problems with coverage, affordability, and limited infrastructure. Reports from ITU highlight these challenges, especially in areas where connectivity depends on a small number of network links \cite{itu2023}. When such links fail, services may lose their connection to the network core. This makes link monitoring and recovery important for rural networks. In this work, CARS-SF uses a rural network model with a shared backhaul link and a standby path. The experiments study how the system detects failures and restores connectivity. They do not measure real-world rural coverage or network availability across large areas.
+	
+	\subsection{QoS-Aware Resource Allocation}
+	
+	Network slicing allows network resources to be shared between services based on their needs. Earlier studies discuss how slices can be created, managed, and given separate resources \cite{foukas2017,zhang2017,asakipaam2023}. However, sharing limited bandwidth between services is still a challenge, especially when their demands change or several services compete for the same link. Some approaches use optimization and learning to change resource allocation based on network conditions. Their results depend on the network setup, traffic used, and how performance is measured.
+	
+	CARS-SF uses a QoS-based allocator that considers demand in both directions, service priorities, minimum bandwidth requirements, and available spare capacity. It also reduces allocations when the available bandwidth is not enough to meet every service's needs. The allocation is applied at the transport layer and does not control radio resource scheduling.
+	
+	\subsection{Traffic Identification and Slicing}
+	
+	Traffic classification helps a network identify which service a flow belongs to. Earlier studies have used traffic statistics and machine learning to classify network flows. However, the way training and testing data are separated is important. If closely related traffic flows appear in both sets, the reported classification results may be higher than what the model can achieve on new traffic.
+	
+	Another system named SliceNet uses a hybrid CNN model and network KPIs to select network slices \cite{badawadagi2024}. CARS-SF has a separate implementation with two classification approaches: a Random Forest using 31 traffic-shape features, and a 1D-CNN that combines packet sequences with traffic-shape features. The models do not use service labels, port numbers, DSCP values, timestamps, or scenario-based radio information as input. This helps avoid giving the classifier information that would reveal the correct service directly. The SliceNet implementation in CARS-SF is separate from the system described in the earlier study.
+	
+	\subsection{Standards and Research Gap}
+	
+	3GPP TS 28.530 describes the management of network slices, while ETSI NFV-MANO defines how virtual network functions and related services can be managed and controlled \cite{3gpp28530,etsi003,etsi2012}. These standards provide guidelines for network management and orchestration. However, using some of these ideas in an experimental setup does not mean that the complete system follows the standards or controls all parts of a 5G network.
+	
+	Existing studies have looked at network slicing, resource allocation, traffic classification, and network management from different angles. However, there is still a need to test how these parts work together when network conditions change or links fail. This is the gap addressed by CARS-SF. It connects traffic classification, bandwidth allocation, QoS monitoring, enforcement checks, and failure recovery in one test setup. It also evaluates whether context-based allocation and reinforcement learning provide measurable improvements instead of assuming that they always help.
+	
+	\begin{table}[t]
+		\caption{Related Work and Its Difference from CARS-SF}
+		\label{tab:related}
+		\centering
+		\scriptsize
+		\setlength{\tabcolsep}{3pt}
+		\begin{tabular}{p{.16\columnwidth}p{.23\columnwidth}p{.20\columnwidth}p{.18\columnwidth}}
+			\toprule
+			Work & Main focus & What it studies & Difference from CARS-SF\\
+			\midrule
+			Foukas et al. \cite{foukas2017} & Network slicing & Architecture and challenges & No rural control experiment\\
+			Ordonez-Lucena et al. \cite{ordonez2017} & SDN/NFV slicing & Network architecture & No measured service-flow allocation\\
+			Zhang et al. \cite{zhang2017} & Network slicing & Concepts and open problems & No failure-recovery evaluation\\
+			Asakipaam et al. \cite{asakipaam2023} & Resource provisioning & Resource management methods & No shared experimental testbed\\
+			Badawadagi and Manoj \cite{badawadagi2024} & Traffic classification & KPI-based hybrid CNN & Separate classification system\\
+			CARS-SF & Service-aware transport slicing & QoS, classification, and recovery & No radio scheduling; RL gain not established\\
+			\bottomrule
+		\end{tabular}
+	\end{table}
+	
+	\section{CARS-SF Methodology}
+	
+	\subsection{Architecture and Execution Path}
+	
+	Fig.~\ref{fig:architecture} shows how the main parts of CARS-SF work together. The data plane carries traffic through the Mininet network or the 5G user plane. The monitoring plane collects network counters, probe results, and packet captures. The control plane uses traffic demand and network conditions to decide how bandwidth should be shared. SliceNet identifies the service of each flow, while optional learning policies can help the allocator make decisions.
+	
+	The orchestrator checks the network every second. It monitors QoS and link failures and normally makes a new allocation every five ticks or when an important event occurs. After applying the new rates, the system reads them back from the kernel to check whether the changes were successful. If an update fails, it keeps the last successfully applied allocation. Learning decisions are also linked to the network results from the interval in which they were used.
+	
+	\begin{figure*}[t]
+		\centering
+		\begin{tikzpicture}[font=\scriptsize,>=Latex, node distance=5mm and 7mm,
+			box/.style={draw,rounded corners,align=center,minimum height=8mm,text width=25mm},
+			wide/.style={draw,rounded corners,align=center,minimum height=8mm,text width=34mm},
+			arr/.style={-{Latex},thick}, feedback/.style={-{Latex},thick,dashed}]
+			\node[box] (ctx) {Scenario/context\\and traffic demand};
+			\node[box,right=of ctx] (traffic) {UE traffic\\flows};
+			\node[wide,right=of traffic] (net) {Rural bottleneck + edge/core\\Mininet / OVS or 5G UPF};
+			\node[box,right=of net] (qos) {HTB + fq\_codel\\per-service queues};
+			\node[box,below=of net] (tele) {Counters, probes,\\matched endpoint captures};
+			\node[wide,left=of tele] (features) {Feature contract + QoS monitor\\5-s flow windows};
+			\node[box,left=of features] (sn) {SliceNet\\flow class / rules};
+			\node[wide,below=of features] (ctrl) {Demand estimator $\rightarrow$ allocator $\rightarrow$ safety gate\\context priorities; verified rate read-back};
+			\node[box,right=of ctrl] (heal) {Failure detector +\\verified recovery};
+			\node[box,left=of ctrl] (rl) {Optional CEM/PPO\\policy};
+			\draw[arr] (ctx)--(traffic);
+			\draw[arr] (traffic)--(net);
+			\draw[arr] (net)--(qos);
+			\draw[arr] (net)--(tele);
+			\draw[arr] (tele)--(features);
+			\draw[arr] (features)--(sn);
+			\draw[arr] (sn)--(ctrl);
+			\draw[arr] (features)--(ctrl);
+			\draw[arr] (ctrl)--(qos);
+			\draw[feedback] (ctrl)--(rl);
+			\draw[feedback] (rl)--(ctrl);
+			\draw[arr] (tele)--(heal);
+			\draw[arr] (heal)--(net);
+		\end{tikzpicture}
+		\caption{Main data and control flow in CARS-SF. Dashed arrows show the optional learning policies. Radio-resource scheduling is not part of the implementation.}
+		\label{fig:architecture}
+	\end{figure*}
+	
+	\subsection{Dataset and Service Representation}
+	
+	CARS-SF uses RSNSD v1 as its starting synthetic dataset. It is generated data and does not come from real rural network traffic. The current implementation uses a common data format called \texttt{rsnsd-contract-2.0}. This format is used for synthetic data, Mininet measurements, and 5G-core measurements. Each record also carries information about its source, schema version, seed, and configuration.
+	
+	The base schema contains 89 columns. These include flow information, packet sizes and timing, throughput, latency, jitter, packet loss, goodput, queue drops, host load, context, and labels. Additional telemetry and bookkeeping fields are also recorded. The data are stored in CSV, NPZ, JSON, and JSONL formats with accompanying manifests. CARS-SF does not use a relational database.
+	
+	Labels are generated using application and scenario information, along with QoS evaluation. The dataset validation checks for missing fields, incorrect service labels, invalid values, and other data errors. The Mininet measurement path uses packet captures, traffic-control counters, OVS counters when available, and host measurements. Radio-related fields added to Mininet records are scenario information, not actual radio measurements. They are also excluded from the classifier inputs.
+	
+	\begin{figure}[t]
+		\centering
+		\begin{tikzpicture}[font=\scriptsize,>=Latex,node distance=3mm and 3mm,
+			box/.style={draw,rounded corners,align=center,text width=20mm,minimum height=7mm}]
+			\node[box] (src) {Seeded RSNSD\\or measured capture};
+			\node[box,right=of src] (contract) {89-field contract\\provenance + validation};
+			\node[box,right=of contract] (window) {5-s flow windows\\shape features};
+			\node[box,below=of window] (classify) {RF / 1D-CNN\\held-out groups};
+			\node[box,left=of classify] (result) {Service label\\or abstain};
+			\draw[-{Latex},thick] (src)--(contract);
+			\draw[-{Latex},thick] (contract)--(window);
+			\draw[-{Latex},thick] (window)--(classify);
+			\draw[-{Latex},thick] (classify)--(result);
+		\end{tikzpicture}
+		\caption{Processing of synthetic and measured traffic. Synthetic data support development, while separate held-out measured groups are used for classification evaluation.}
+		\label{fig:dataset}
+	\end{figure}
+	
+	CARS-SF supports four service classes: healthcare, education, agriculture, and general Internet. It uses eight main scenarios: normal, school, harvest, disaster, medical emergency, fiber cut, backhaul degradation, and core-switch failure. Repeated-cut scenarios are also used in some recovery tests.
+	
+	The application registry defines the traffic used in each class. It includes video, voice, periodic IoT messages, on/off traffic, web traffic, and large TCP transfers. These applications create different traffic patterns and demands. They form a generated workload catalogue and should not be treated as real traffic traces from rural users.
+	
+	\subsection{Network and Classification}
+	
+	The Mininet setup has two UEs for each service class. Their traffic passes through a rural access switch and a shared 100-Mb/s full-duplex link before reaching the edge network. A 20-ms fiber link connects the edge to the core. A separate standby path has a capacity of 50 Mb/s and a delay of 40 ms. The access links are not shaped, so the shared rural link acts as the main bandwidth bottleneck.
+	
+	Privileged experiments use Open vSwitch through OVSBridge. Some integration tests that do not require elevated permissions use Linux bridges and network namespaces instead. These two setups are kept separate when reporting results. HTB and fq\_codel manage bandwidth and queue behaviour in both directions. The failure injector can cut the fiber, increase backhaul delay or loss, and bring down the core switch. Fig.~\ref{fig:topology} shows the main network links.
+	
+	\begin{figure*}[t]
+		\centering
+		\begin{tikzpicture}[font=\scriptsize,>=Latex,node distance=4mm and 5mm,
+			box/.style={draw,rounded corners,align=center,text width=19mm,minimum height=7mm}]
+			\node[box] (ue) {2 UEs per\\service};
+			\node[box,right=of ue] (rural) {Rural switch};
+			\node[box,right=of rural] (edge) {100 Mb/s\\uplink};
+			\node[box,right=of edge] (es) {Edge switch\\and cloud};
+			\node[box,right=of es] (core) {20-ms fiber\\to core cloud};
+			\node[box,below=of core] (backup) {Standby 50 Mb/s\\40-ms backhaul};
+			\draw[thick] (ue)--(rural);
+			\draw[thick] (rural)--(edge);
+			\draw[thick] (edge)--(es);
+			\draw[thick] (es)--(core);
+			\draw[thick,dashed] (es)--(backup);
+		\end{tikzpicture}
+		\caption{Mininet transport topology. The shared uplink and backhaul are shaped by CARS-SF. Radio scheduling is outside the scope of this setup.}
+		\label{fig:topology}
+	\end{figure*}
+	
+	To measure traffic, packet captures are taken at the sender and receiver and matched. This allows the system to estimate delivered throughput, one-way delay, 95th-percentile delay, jitter, packet loss, and queueing delay after accounting for the propagation delay. The captured traffic is grouped into five-second flow windows for classification.
+	
+	The deployed Random Forest model uses traffic-shape features to predict the service class. A 1D-CNN model using packet sequences and traffic-shape features is also evaluated. If the classifier has low confidence or receives invalid features, it can abstain instead of making an unreliable prediction. In that case, the system uses the UE's default service mapping where available. If repeated classification attempts fail, the flow can fall back to the general class.
+	
+	Once a flow is classified, CARS-SF installs the corresponding per-flow traffic rules. The classification result only tells the system which service the flow belongs to. It does not decide how much bandwidth that service receives. The allocator uses the combined demand and QoS requirements of each service to make that decision.
+	
+	\subsection{Allocation, Monitoring, and Recovery}
+	
+	For each traffic direction $d$, let $C_d$ be the available link capacity. The allocator selects a rate $x_{s,d}$ for each service $s$, subject to the total capacity limit:
+	
+	\begin{equation}
+		\sum_s x_{s,d} \leq C_d.
+		\label{eq:capacity}
+	\end{equation}
+	
+	Each service also has a configured minimum rate $m_{s,d}$. The allocator tries to protect this minimum whenever the available capacity is sufficient. In particular, all configured minimum rates can be satisfied when:
+	
+	\begin{equation}
+		\sum_s m_{s,d} \leq C_d.
+		\label{eq:minimum}
+	\end{equation}
+	
+	When this condition is not met, the allocator follows the configured priority or proportional policy. Therefore, the minimum rate cannot be guaranteed for every service during overload.
+	
+	Let $q_{s,d}$ represent the measured or estimated demand of service $s$ in direction $d$. The QoS-aware allocator first assigns bandwidth based on demand. If the total demand is greater than the available capacity, it follows the priority or proportional policy configured for that scenario. Any unused capacity can then be shared with services that need more bandwidth, while staying within the safety limits.
+	
+	HTB uses the configured \texttt{rate} to set the allocation and \texttt{ceil} to allow services to borrow unused capacity where permitted. Strict mode can disable this borrowing. The minimum rates are protected only when the available capacity allows it. Therefore, the allocator cannot guarantee that every service will meet its SLA when the network is overloaded.
+	
+	The QoS monitor checks the delay, jitter, and packet loss of each service against its configured limits. For a flow window $i$ belonging to service $s$, the SLA result is recorded as:
+	
+	\begin{equation}
+		z_{i,s} =
+		\mathbb{1}
+		\left[
+		L_i \leq L_s^{\max},
+		J_i \leq J_s^{\max},
+		P_i \leq P_s^{\max}
+		\right].
+		\label{eq:sla}
+	\end{equation}
+	
+	Here, $L_i$, $J_i$, and $P_i$ represent the measured delay, jitter, and packet loss. The maximum allowed values are defined by the service's SLA. The SLA share for a service is calculated as:
+	
+	\begin{equation}
+		\bar{z}_s = \frac{\sum_i z_{i,s}}{N_s},
+		\label{eq:slashare}
+	\end{equation}
+	
+	where $N_s$ is the number of flow windows measured for that service.
+	
+	When a backhaul failure is detected, the recovery system first isolates the primary path and then activates the standby path. It checks whether the core can be reached using network probes. Recovery is confirmed only after two consecutive successful checks. If the connection cannot be restored, the system records the failure and raises an alert. A core-switch failure with no alternate path is detected and reported, but it is not treated as a successful recovery.
+	
+	\subsection{Learning Policies}
+	
+	CARS-SF also includes optional reinforcement learning policies based on CEM and PPO. These policies do not directly change network rates or bypass the allocator and its safety checks. The earlier CEM/PPO policies adjust the context priorities used by the allocator. The residual policy makes smaller changes to the rates suggested by the QoS-aware allocator, within fixed limits and a safety check.
+	
+	The learning state includes information such as the current context, traffic demand, queue backlog, bandwidth allocation, and backup-link status. The residual policy also uses packet loss and queue delay. The online CEM policy learns from verified network results rather than assuming that a requested allocation was successfully applied.
+	
+	Although the learning policies improve their reward in simulator tests, the live experiments do not show a reliable QoS improvement over the rule-based QoS allocator. The 5G-core evaluation also does not show a measurable RL benefit. Therefore, RL is included as an evaluated option, not as a proven improvement over the main allocation method.
+	
+	The self-healing system works independently of RL. It uses its own failure detection and recovery rules to handle supported link failures.
+	
+	\begin{algorithm}[t]
+		\caption{One CARS-SF Control Interval}
+		\label{alg:loop}
+		\begin{algorithmic}[1]
+			\State Initialize the network and generate seeded scenario traffic
+			\State Start packet capture and network monitoring
+			\For{each 1-s control tick}
+			\State Read network counters, probes, and link state
+			\State Check telemetry health and update QoS measurements
+			\State Check for link failures and verify any recovery action
+			\State Extract flow windows and classify unknown flows when enabled
+			\If{context, failure, QoS risk, or decision interval triggers}
+			\State Estimate demand in both traffic directions
+			\State Calculate priorities using the current context
+			\State Calculate bandwidth allocation
+			\State Check allocation against capacity and safety rules
+			\State Apply HTB rules and read the rates back from the kernel
+			\State Keep the last valid allocation if the update fails
+			\EndIf
+			\State Record interval results and any verified RL transition
+			\EndFor
+			\State Export measurements, per-service KPIs, and run summary
+		\end{algorithmic}
+	\end{algorithm}
+	
+	\section{Experimental Evaluation}
+	
+	\subsection{Setup and Evidence}
+	
+	The final Mininet experiments use Linux 7.0, Python 3.12, and Mininet 2.3, with two UEs for each service class. Separate OVS experiments are used to test OVS-specific network rules. The network has a 100-Mb/s rural uplink, a 20-ms fiber link, and a standby backhaul path.
+	
+	Traffic is generated using seeded models. Depending on the scenario, the offered load is approximately 80--145 Mb/s. The main predeclared study uses five seeds (20--24) and compares methods under the same conditions. The results are analysed using the Wilcoxon signed-rank test, 95\% confidence intervals for paired differences, and rank-biserial effect sizes. Holm correction is used for the main group of statistical tests. Each experiment also records code and model fingerprints so that the results can be linked to the version used.
+	
+	The separate 5G validation uses Open5GS 2.7.2 and UERANSIM 3.2.6. It has a 10-Mb/s bottleneck at the UPF, four UE/S-NSSAI/DNN mappings, five seeds, and 160 runs of 60 seconds each. UERANSIM provides a simulated radio environment. Therefore, these experiments test the 5G core and user plane, not a real radio network.
+	
+	\subsection{QoS, Context, and Allocation}
+	
+	Across the final contended conditions, the earlier demand/context heuristic achieved a mean class SLA share of 0.935, while QoS-adaptive scheduling achieved 0.919. However, the results differ between service classes and scenarios.
+	
+	QoS-based allocation reduced healthcare packet loss in several emergency cases. Healthcare SLA share increased from 0.77 to 0.92 in the disaster scenario, from 0.65 to 0.89 in the medical emergency scenario, and from 0.76 to 0.93 in the medical night scenario. These results are compared with the proposed heuristic. However, when the critical healthcare cases are considered together, the improvement was +0.043, with a 95\% interval of [-0.006, 0.093] and a Holm-adjusted $p$-value of 0.58. This means that the overall improvement was not statistically significant. Also, lower-priority services can lose SLA performance when more bandwidth is given to healthcare.
+	
+	The harvest scenario at 50 Mb/s shows this trade-off. Healthcare SLA share fell from 1.00 to 0.71 under the everyday proportional policy. Agriculture also loses bandwidth in some emergency scenarios. These results show that giving priority to one service can affect the others. The allocator does not guarantee that every service will meet its SLA when capacity is limited.
+	
+	Context also helped in some cases. When comparing QoS-aware allocation with context-blind allocation, healthcare SLA share improved by +0.032 [0.013, 0.050], with a Holm-adjusted $p$-value of 0.023. However, the wider comparison between the proposed context-aware method and the context-unaware method did not improve weighted utility. The measured difference was -0.0016 ($p=0.397$). When the available capacity was enough to meet demand, context made very little difference. The mean class SLA difference was +0.001 [-0.002, 0.004].
+	
+	Faster replanning and prediction also did not improve SLA performance during short-term changes. The separate 5G study showed that rule-based slicing improved healthcare SLA by +0.225 compared with no slicing. However, the full closed-loop system met the 0.95 SLA threshold in only 23 of the 32 service-class and scenario combinations. Healthcare and agriculture still faced capacity limits during disaster and medical emergency scenarios. Core-switch failure could not be recovered because no alternate path was available.
+	
+	\begin{figure}[t]
+		\centering
+		\begin{tikzpicture}
+			\begin{axis}[
+				width=\columnwidth,
+				height=4.2cm,
+				ymin=0,
+				ymax=1.05,
+				ybar,
+				bar width=8pt,
+				ylabel={Healthcare SLA share},
+				symbolic x coords={Disaster,Medical,Medical night,Harvest 50},
+				xtick=data,
+				x tick label style={rotate=25,anchor=east,font=\scriptsize},
+				legend style={font=\scriptsize,at={(0.5,1.02)},anchor=south,legend columns=2},
+				nodes near coords,
+				every node near coord/.append style={font=\tiny},
+				enlarge x limits=0.18
+				]
+				\addplot coordinates {
+					(Disaster,0.77)
+					(Medical,0.65)
+					(Medical night,0.76)
+					(Harvest 50,1.00)
+				};
+				\addplot coordinates {
+					(Disaster,0.92)
+					(Medical,0.89)
+					(Medical night,0.93)
+					(Harvest 50,0.71)
+				};
+				\legend{Proposed heuristic,QoS-adaptive}
+			\end{axis}
+		\end{tikzpicture}
+		\caption{Healthcare SLA share in selected final-study conditions. QoS-based allocation improves the emergency cases but shows a drop in the harvest case. Values are condition means from the final evaluation.}
+		\label{fig:results}
+	\end{figure}
+	
+	\subsection{Classification, RL, and Recovery}
+	
+	The Random Forest classifier was tested on 1,207 measured flow windows that were kept separate from its training data. It achieved a macro F1-score of 0.947 and an accuracy of 0.940. The 1D-CNN achieved a macro F1-score of 0.858. When trained only on synthetic data and tested on measured traffic, the Random Forest achieved an F1-score of just 0.104. This increased to 0.898 when half of the measured training groups were added. This shows that synthetic data alone were not enough to train a classifier that worked well on measured traffic.
+	
+	The in-loop SliceNet classifier was also compared with address-based rules in Mininet. Its mean class SLA difference was -0.004 [-0.014, 0.006], which met the declared non-inferiority margin of -0.02. In the 5G study, the classifier achieved a final accuracy of 0.902 across 1,860 flows. However, its results were weaker for general Internet and education traffic than for healthcare and agriculture. These classification errors still matter because assigning a flow to the wrong service can affect how it is managed.
+	
+	Residual reinforcement learning did not improve mean class SLA compared with the QoS-adaptive heuristic. The measured difference was +0.001 [-0.005, 0.006]. In the 5G study, the difference between the RL method and the SliceNet/rules method was -0.001 [-0.006, 0.003], with a Holm-adjusted $p$-value of 0.321. Neither result shows a measurable improvement from RL.
+	
+	CEM and PPO did achieve higher rewards in simulator tests, with improvements of 3.7\% and 3.0\%, respectively. However, better simulator rewards do not prove that the network performs better. Online CEM showed an improvement of +0.054 compared with a learning-disabled exploration control. However, this comparison had a prior-checkpoint issue, and the fresh-checkpoint test was carried out after the original study. We therefore treat this result as an indication for further study, not as confirmed evidence of improvement.
+	
+	The recovery experiments showed a clearer improvement. Compared with a setup without healing, the full recovery system reduced the average core-bound outage by 9.96 seconds [5.92, 13.99]. This result was statistically significant, with a Holm-adjusted $p$-value of 0.010. In the OVS-based fiber-cut tests, the measured service outage was 0.15 seconds. The system also recovered from repeated cuts without triggering false failovers.
+	
+	In the 5G testbed, the backup path was activated within 0.034 seconds of control time. Core-switch failures were detected and reported, but could not be recovered because there was no alternate path. These results show that the tested transport recovery mechanism works under the supported failure conditions. They do not prove recovery across real geographic networks or radio failures.
+	
+	\begin{table}[t]
+		\caption{Main Experimental Results and Their Limits}
+		\label{tab:results}
+		\centering
+		\scriptsize
+		\begin{tabular}{p{.27\columnwidth}p{.30\columnwidth}p{.24\columnwidth}}
+			\toprule
+			Measure & Result & What it shows\\
+			\midrule
+			Measured RF macro F1 & 0.947 (1,207 windows) & Tested on held-out run$\times$UE groups\\
+			Context, critical SLA & +0.032 [0.013,0.050] & Improvement in selected cases\\
+			Residual RL vs heuristic & +0.001 [-.005,.006] & No measurable gain\\
+			Healing vs none & 9.96-s lower outage & Significant improvement in emulation\\
+			5G full system & 23/32 cells $\geq$ 0.95 & Some overload and topology limits remain\\
+			\bottomrule
+		\end{tabular}
+	\end{table}
+	
+	\subsection{Threats to Validity}
+	
+	The experiments use generated traffic with fixed models and seeds. They do not use traffic traces collected from real rural users. The Mininet network also has one shared bottleneck, so the results may not represent every type of rural network. These experiments cannot establish real-world coverage or availability.
+	
+	Some Mininet tests use Linux bridges to run without elevated permissions, while a smaller set of separate tests uses OVS. Results from these two setups should not be treated as identical. The final evaluation uses five seeds, which means that some results still have wide confidence intervals.
+	
+	The 5G tests use one UE per slice, a simulated radio, and the same 5QI settings across the services. They do not include integration with network policy functions or a radio resource scheduler. The SliceNet classifier also performs less well on some service classes, and its transfer from synthetic to measured traffic is weak when no measured training data are used.
+	
+	Therefore, the results should be understood within the network setups, traffic models, and scenarios tested in this work. They do not prove that the same improvements will occur in every rural 5G deployment.
+	
+	\section{Conclusion}
+	
+	This paper presented CARS-SF, a framework that brings together traffic classification, bandwidth allocation, QoS monitoring, and network recovery for rural networks. The experiments showed that QoS-based allocation can improve healthcare performance in some emergency situations, while the overall improvement was not significant across the main comparison. The recovery system also reduced network outage during the tested link failures. However, some services still faced performance drops when bandwidth was limited. Prediction and reinforcement learning did not show a clear improvement in the live experiments.
+	
+	The Open5GS and UERANSIM setup also showed that the framework could work with a 5G core and user plane across different network scenarios. However, the radio was simulated, and radio resource scheduling was not part of this work. The results therefore show what can be achieved at the transport level, rather than a complete 5G radio slicing solution.
+	
+	Future work will focus on testing with real rural traffic traces, adding more network sites and UEs, and studying the system with real radio and RAN control. The traffic classifier also needs to be tested with larger and more varied measured datasets. Finally, reinforcement learning needs further evaluation using fresh model checkpoints, planned experiments, and larger sample sizes to determine whether it can provide a real improvement over the existing QoS-based approach.
+	
+	\bibliographystyle{IEEEtran}
+	\bibliography{references}
+	
+\end{document}

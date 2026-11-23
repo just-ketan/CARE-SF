@@ -1,0 +1,86 @@
+{
+  "scenario_id": "medical_emergency",
+  "scheduler": "rl",
+  "allocation": {
+    "healthcare": 89.77,
+    "education": 5,
+    "agriculture": 5,
+    "general": 0.23
+  },
+  "priorities": {
+    "healthcare": 15,
+    "education": 1,
+    "agriculture": 1,
+    "general": 1
+  },
+  "demands": {
+    "healthcare": 95,
+    "education": 5,
+    "agriculture": 5,
+    "general": 10
+  },
+  "final_allocation": {
+    "healthcare": 93.75,
+    "education": 2.08,
+    "agriculture": 2.08,
+    "general": 2.08
+  },
+  "dataset_path": "/home/ketan/Desktop/CARS-SF/generated/datasets/cars_sf_dataset.csv",
+  "data_source": "pcap",
+  "validation_report": {
+    "total_score": "80",
+    "passed": "False",
+    "schema_score": 25,
+    "qos_score": "25",
+    "correlation_score": 15,
+    "outlier_score": 15,
+    "row_count": 56,
+    "column_count": 93
+  },
+  "validation_report_path": "/home/ketan/Desktop/CARS-SF/generated/datasets/validation_report.txt",
+  "record_count": 56,
+  "pcap_paths": [
+    "/home/ketan/Desktop/CARS-SF/generated/pcap/edge_traffic.pcap"
+  ],
+  "monitoring_summary": {
+    "total_violations": 28,
+    "healthy": false,
+    "snapshots_checked": 16,
+    "violation_types": {
+      "latency": 14,
+      "packet_loss": 14
+    }
+  },
+  "flow_sla_violations": 28,
+  "failures_detected": 13,
+  "failure_types": [
+    "latency_spike"
+  ],
+  "fault_injected_at_tick": null,
+  "backup_backhaul_activated": false,
+  "recovery_actions": [
+    {
+      "tick": 1,
+      "failure": "latency_spike",
+      "action": "boost_priority"
+    },
+    {
+      "tick": 6,
+      "failure": "latency_spike",
+      "action": "boost_priority"
+    },
+    {
+      "tick": 11,
+      "failure": "latency_spike",
+      "action": "boost_priority"
+    }
+  ],
+  "slicenet": {
+    "available": true,
+    "model": "/home/ketan/Desktop/CARS-SF/classification/models/slicenet_baseline.pkl",
+    "flows": 56,
+    "accuracy": 0.3036
+  },
+  "feedback_path": "/home/ketan/Desktop/CARS-SF/generated/telemetry/feedback_medical_emergency.csv",
+  "mean_reward": 44.31
+}
