@@ -1,0 +1,14 @@
+% Figure source: fig:datapaths (TikZ/PGFPlots; data paths are relative to the paper root)
+\begin{tikzpicture}[node distance=5mm and 7mm, scale=0.9, every node/.style={transform shape}]
+  \node[blk, text width=30mm] (gen) {Path A: RSNSD generator\\ seeded parametric models};
+  \node[blk, text width=30mm, below=8mm of gen] (run) {Path B: Mininet or 5G run\\ endpoint packet captures};
+  \node[blk, text width=26mm, right=9mm of run] (match) {Packet matching\\ 5-s flow windows};
+  \node[blkacc, text width=30mm, right=24mm of gen, yshift=-7.5mm] (stamp) {Stamp provenance\\ (contract v2.0)};
+  \node[blk, text width=28mm, right=8mm of stamp] (val) {Rejecting validation\\ (no coercion)};
+  \node[blk, text width=26mm, right=8mm of val] (out) {CSV / NPZ / JSON\\ + manifest (seed,\\ sha256, fingerprint)};
+  \draw[arr] (gen.east) -| ($(stamp.north)+(-6mm,0)$);
+  \draw[arr] (run) -- (match);
+  \draw[arr] (match.east) -| ($(stamp.south)+(-6mm,0)$);
+  \draw[arr] (stamp) -- (val);
+  \draw[arr] (val) -- (out);
+\end{tikzpicture}

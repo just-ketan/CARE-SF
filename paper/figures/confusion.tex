@@ -1,0 +1,31 @@
+% Figure source: fig:confusion (TikZ/PGFPlots; data paths are relative to the paper root)
+\begin{tikzpicture}[scale=0.88, every node/.style={transform shape}, cell/.style={rectangle, draw=ink, minimum width=15mm, minimum height=7mm, font=\footnotesize}]
+  \foreach \r/\rn in {0/Healthcare,1/Education,2/Agriculture,3/General}{
+    \node[anchor=east, font=\footnotesize] at (-0.2,-\r*0.7) {\rn};
+  }
+  \foreach \c/\cn in {0/H,1/E,2/A,3/G}{
+    \node[font=\footnotesize] at (\c*1.5+0.75,0.6) {\cn};
+  }
+  \node[font=\footnotesize] at (3.75,1.1) {Predicted};
+  \node[font=\footnotesize, rotate=90] at (-2.3,-1.05) {True};
+  % row 0: 207 0 9 0
+  \node[cell, fill=accent!55, anchor=north west] at (0,0.35) {207};
+  \node[cell, anchor=north west] at (1.5,0.35) {0};
+  \node[cell, fill=accent!10, anchor=north west] at (3,0.35) {9};
+  \node[cell, anchor=north west] at (4.5,0.35) {0};
+  % row 1: 0 296 0 31
+  \node[cell, anchor=north west] at (0,-0.35) {0};
+  \node[cell, fill=accent!55, anchor=north west] at (1.5,-0.35) {296};
+  \node[cell, anchor=north west] at (3,-0.35) {0};
+  \node[cell, fill=accent!20, anchor=north west] at (4.5,-0.35) {31};
+  % row 2: 0 0 228 0
+  \node[cell, anchor=north west] at (0,-1.05) {0};
+  \node[cell, anchor=north west] at (1.5,-1.05) {0};
+  \node[cell, fill=accent!55, anchor=north west] at (3,-1.05) {228};
+  \node[cell, anchor=north west] at (4.5,-1.05) {0};
+  % row 3: 0 33 0 403
+  \node[cell, anchor=north west] at (0,-1.75) {0};
+  \node[cell, fill=accent!20, anchor=north west] at (1.5,-1.75) {33};
+  \node[cell, anchor=north west] at (3,-1.75) {0};
+  \node[cell, fill=accent!55, anchor=north west] at (4.5,-1.75) {403};
+\end{tikzpicture}

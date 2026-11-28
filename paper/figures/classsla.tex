@@ -1,0 +1,17 @@
+% Figure source: fig:classsla (TikZ/PGFPlots; data paths are relative to the paper root)
+\begin{tikzpicture}
+\begin{groupplot}[group style={group size=2 by 1, horizontal sep=14mm},
+  cars, width=0.5\linewidth, height=5.4cm, ybar, /pgf/bar width=5pt,
+  ymin=0, ymax=1.08, ytick={0,0.25,0.5,0.75,1},
+  xtick=data, xticklabels={Disaster, Medical, Med.\ night, Rural day, Harvest@50, School@50, Disaster 1.5$\times$, School 1.5$\times$},
+  xticklabel style={rotate=40, anchor=east, font=\scriptsize},
+  enlarge x limits=0.08, ylabel={SLA share}]
+\nextgroupplot[title={\footnotesize Healthcare}, legend to name=sharedleg, legend columns=2]
+  \addplot[fill=black!25, draw=ink, error bars/.cd, y dir=both, y explicit] table[x=idx, y=prop_healthcare, y error=prop_healthcare_ci, col sep=comma]{data/final_class_sla.csv};
+  \addplot[fill=accent!70, draw=ink, error bars/.cd, y dir=both, y explicit] table[x=idx, y=qos_healthcare, y error=qos_healthcare_ci, col sep=comma]{data/final_class_sla.csv};
+  \legend{DCH (earlier demand--context heuristic), QoS-adaptive}
+\nextgroupplot[title={\footnotesize Agriculture}, ylabel={}]
+  \addplot[fill=black!25, draw=ink, error bars/.cd, y dir=both, y explicit] table[x=idx, y=prop_agriculture, y error=prop_agriculture_ci, col sep=comma]{data/final_class_sla.csv};
+  \addplot[fill=accent!70, draw=ink, error bars/.cd, y dir=both, y explicit] table[x=idx, y=qos_agriculture, y error=qos_agriculture_ci, col sep=comma]{data/final_class_sla.csv};
+\end{groupplot}
+\end{tikzpicture}

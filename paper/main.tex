@@ -1,0 +1,89 @@
+% CARS-SF journal paper (extended version).
+% Build:  latexmk -pdf main.tex   (or: pdflatex, bibtex, pdflatex, pdflatex)
+% Plot data in data/ is produced by scripts/extract_data.py from the result tables.
+\documentclass[journal]{IEEEtran}
+
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb,bm}
+\usepackage{graphicx}
+\usepackage{booktabs,array,multirow,tabularx}
+\usepackage{cite}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,calc,shapes.geometric,backgrounds}
+\usepackage{pgfplots}
+\usepgfplotslibrary{groupplots}
+\pgfplotsset{compat=1.17}
+\usepackage{pgfplotstable}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{siunitx}
+\usepackage{placeins}
+\sisetup{detect-all}
+
+\renewcommand{\arraystretch}{1.15}
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.8}
+\renewcommand{\textfraction}{0.07}
+\renewcommand{\floatpagefraction}{0.85}
+\setcounter{topnumber}{3}
+\setcounter{totalnumber}{5}
+\setlength{\tabcolsep}{4pt}
+
+% One visual language for every figure: white background, thin dark lines,
+% plain rectangles, straight arrows, orange used only as a sparing accent.
+\definecolor{ink}{gray}{0.15}
+\definecolor{soft}{gray}{0.55}
+\definecolor{accent}{RGB}{214,110,20}
+\tikzset{
+  every picture/.style={line width=0.5pt, draw=ink, font=\footnotesize},
+  blk/.style={draw=ink, rectangle, align=center, minimum height=7mm, inner sep=3pt, fill=white},
+  blkacc/.style={blk, draw=accent, line width=0.8pt},
+  blkopt/.style={blk, dashed, draw=soft},
+  arr/.style={-{Stealth[length=2mm]}, draw=ink},
+  arracc/.style={-{Stealth[length=2mm]}, draw=accent, line width=0.8pt},
+  arropt/.style={-{Stealth[length=2mm]}, draw=soft, dashed},
+  lbl/.style={font=\scriptsize, text=ink},
+  grp/.style={draw=soft, rectangle, dotted, inner sep=5pt},
+}
+\pgfplotsset{
+  cars/.style={
+    width=0.9\linewidth, height=5.2cm, axis lines=left, tick style={ink},
+    label style={font=\footnotesize}, tick label style={font=\scriptsize},
+    legend style={font=\scriptsize, draw=none, fill=none},
+    ymajorgrids, grid style={gray!20},
+  },
+}
+\newcommand{\Cd}{C_d}
+
+\begin{document}
+
+\title{Service-Aware Slicing and Verified Recovery for Rural 5G Transport: The CARS-SF Framework}
+
+\author{Bammidi Ketan Rao%
+\thanks{E-mail: ketanbammidi.252cs006@nitk.edu.in. Affiliation details to be completed by the author before submission.}}
+
+\markboth{Manuscript}{Rao: Service-Aware Slicing and Verified Recovery for Rural 5G Transport}
+
+\maketitle
+
+\input{sections/00_abstract}
+\input{sections/01_introduction}
+\input{sections/02_related}
+\input{sections/03_method_a}
+\input{sections/03_method_b}
+\input{sections/03_method_c}
+\input{sections/04_evaluation_a}
+\input{sections/04_evaluation_b}
+\input{sections/05_conclusion}
+
+{\footnotesize
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+}
+
+\end{document}

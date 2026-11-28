@@ -1,0 +1,13 @@
+% Figure source: fig:outage (TikZ/PGFPlots; data paths are relative to the paper root)
+\begin{tikzpicture}
+\begin{axis}[cars, width=0.78\linewidth, height=5.4cm, ybar, /pgf/bar width=9pt,
+  ymin=0, ymax=17.5, ylabel={Core-bound outage (s)},
+  xtick=data, xticklabels={Fiber cut, Repeated cut, Backhaul degradation, Core switch failure},
+  xticklabel style={font=\scriptsize}, enlarge x limits=0.15,
+  legend style={at={(0.5,1.02)}, anchor=south, legend columns=3}]
+  \addplot[fill=accent!70, draw=ink, error bars/.cd, y dir=both, y explicit] table[x=idx, y=full, y error=full_ci, col sep=comma]{data/resilience_outage.csv};
+  \addplot[fill=black!10, draw=ink, error bars/.cd, y dir=both, y explicit] table[x=idx, y=reactive_only, y error=reactive_only_ci, col sep=comma]{data/resilience_outage.csv};
+  \addplot[fill=black!45, draw=ink, error bars/.cd, y dir=both, y explicit] table[x=idx, y=no_healing, y error=no_healing_ci, col sep=comma]{data/resilience_outage.csv};
+  \legend{full healing, reactive only, no healing}
+\end{axis}
+\end{tikzpicture}

@@ -1,0 +1,24 @@
+% Figure source: fig:closedloop -- the CARS-SF operating cycle
+\begin{tikzpicture}[scale=0.9, every node/.style={transform shape}]
+  \tikzset{s/.style={blk, text width=27mm, minimum height=12mm}}
+  \node[s] (obs) at (0,0) {1. Observe\\ counters, probes,\\ link state, captures};
+  \node[s] (id) at (4.2,0) {2. Identify\\ service of each flow\\ (address or SliceNet)};
+  \node[s] (ctx) at (8.4,0) {3. Interpret\\ context, demand\\ per direction, SLA risk};
+  \node[s] (dec) at (12.6,0) {4. Decide\\ QoS-aware plan\\ (+ optional RL)};
+  \node[s, blkacc] (gate) at (12.6,-2.6) {5. Check\\ safety gate};
+  \node[s] (app) at (8.4,-2.6) {6. Apply\\ HTB rates on\\ both directions};
+  \node[s] (ver) at (4.2,-2.6) {7. Verify\\ read rates back;\\ keep last good plan};
+  \node[s] (qos) at (0,-2.6) {8. Measure\\ per-slice loss, delay,\\ SLA share};
+  \draw[arr] (obs) -- (id); \draw[arr] (id) -- (ctx); \draw[arr] (ctx) -- (dec);
+  \draw[arr] (dec) -- (gate); \draw[arr] (gate) -- (app); \draw[arr] (app) -- (ver); \draw[arr] (ver) -- (qos);
+  \draw[arr] (qos) -- node[left,lbl]{next tick} (obs);
+  % recovery branch
+  \node[s, blkacc] (det) at (0,-5.2) {9. Detect failure\\ link watcher, trend};
+  \node[s, blkacc] (rec) at (4.2,-5.2) {10. Recover\\ isolate primary,\\ enable standby};
+  \node[s, blkacc] (vr) at (8.4,-5.2) {11. Verify recovery\\ 2 good probe ticks\\ or escalate};
+  \draw[arracc] (qos) -- (det);
+  \draw[arracc] (det) -- (rec); \draw[arracc] (rec) -- (vr);
+  \draw[arracc] (vr.east) -- (14.7,-5.2) -- node[pos=0.5,right,lbl,align=left]{backup\\ capacity\\ as\\ constraint} (14.7,0) -- (dec.east);
+  % timing legend
+  \node[font=\scriptsize, align=left, anchor=north west, draw=soft, dotted, inner sep=3pt] at (-1.5,-6.3) {Timing --- every 1-s tick: steps 1, 2, 8, 9;\quad every 5 ticks or on a context change, SLA risk or healing change: steps 3--7;\quad on a failure: steps 10--11.};
+\end{tikzpicture}

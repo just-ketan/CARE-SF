@@ -1,0 +1,35 @@
+% Figure source: fig:arch (TikZ/PGFPlots; data paths are relative to the paper root)
+\begin{tikzpicture}[scale=0.9, every node/.style={transform shape}]
+  \tikzset{w/.style={blk, text width=24mm}}
+  % control plane
+  \node[w] (ctx) at (0,0) {Context engine};
+  \node[w] (dem) at (3.3,0) {Demand estimator\\ (per direction)};
+  \node[w] (alloc) at (6.6,0) {Allocator};
+  \node[blkacc, text width=20mm] (gate) at (9.7,0) {Safety gate};
+  \node[w] (enf) at (12.8,0) {QoS enforcer\\ HTB + fq\_codel};
+  \node[blkopt, text width=24mm] (rl) at (6.6,1.7) {Optional RL policy\\ (CEM / PPO)};
+  % data plane and recovery
+  \node[blkacc, text width=24mm] (heal) at (5.0,-2.3) {Failure detector +\\ self-healing};
+  \node[blk, text width=54mm] (net) at (11.3,-2.3) {Data plane: Mininet/OVS bottleneck\\ or 5G cell-site router + UPF};
+  % monitoring
+  \node[w] (tel) at (8.9,-4.6) {Telemetry: counters,\\ probes, link watcher};
+  \node[w] (cap) at (12.2,-4.6) {Endpoint captures,\\ 5-s flow windows};
+  \node[w] (sn) at (15.6,-4.6) {SliceNet\\ flow classifier};
+  % control chain
+  \draw[arr] (ctx) -- (dem);
+  \draw[arr] (dem) -- (alloc);
+  \draw[arr] (alloc) -- (gate);
+  \draw[arr] (gate) -- (enf);
+  \draw[arropt] (rl) -- node[right,lbl]{correction} (alloc);
+  \draw[arr] (enf.south) -- node[right,lbl]{rates, read-back} (enf.south |- net.north);
+  % measurement
+  \draw[arr] (tel.north |- net.south) -- (tel.north);
+  \draw[arr] (cap.north |- net.south) -- (cap.north);
+  \draw[arr] (cap) -- (sn);
+  \draw[arr] (sn.north) -- node[pos=0.3,right,lbl]{per-flow rules} (sn.north |- enf.east) -- (enf.east);
+  \draw[arr] (tel.south) -- ++(0,-0.6) -| node[pos=0.27,below,lbl]{measured load} ($(dem.south)+(-0.6,0)$);
+  \draw[arr] (tel.west) -| (heal.south);
+  % recovery
+  \draw[arracc] (heal) -- node[above,lbl]{path switch} (net);
+  \draw[arracc] (heal.north -| alloc.south west) ++(0.4,0) -- node[left,lbl]{constraints} ($(alloc.south west)+(0.4,0)$);
+\end{tikzpicture}

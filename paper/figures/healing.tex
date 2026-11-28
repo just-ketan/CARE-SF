@@ -1,0 +1,11 @@
+% Figure source: fig:healing (TikZ/PGFPlots; data paths are relative to the paper root)
+\begin{tikzpicture}[node distance=12mm and 30mm, state/.style={blk, minimum width=24mm, rounded corners=2pt}]
+  \node[state] (n) {\textsc{normal}};
+  \node[state, right=of n, blkacc] (b) {\textsc{on\_backup}};
+  \node[state, right=of b] (g) {\textsc{degraded}};
+  \draw[arr] (n.north east) to[bend left=18] node[above,lbl, text width=36mm, align=center]{fiber cut or predicted degradation: isolate primary, enable backup} (b.north west);
+  \draw[arr] (b.south west) to[bend left=18] node[below,lbl, text width=38mm, align=center]{hold-down $\geq$5 ticks, far end up, primary healthy: disable backup, enable primary} (n.south east);
+  \draw[arr] (b) to[bend left=18] node[above,lbl, text width=30mm, align=center]{core still unreachable $\geq$2 ticks: escalate} (g);
+  \draw[arr] (g) to[bend left=18] node[below,lbl]{core reachable} (b);
+  \node[blk, below=14mm of b, text width=86mm, draw=soft] (v) {After every switch: probes must reach all core-bound services for 2 consecutive ticks $\Rightarrow$ recovery verified; otherwise after 5 ticks $\Rightarrow$ recovery unverified and escalation};
+\end{tikzpicture}

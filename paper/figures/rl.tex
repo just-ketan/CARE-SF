@@ -1,0 +1,13 @@
+% Figure source: fig:rl (TikZ/PGFPlots; data paths are relative to the paper root)
+\begin{tikzpicture}[scale=0.92, every node/.style={transform shape}]
+  \node[blk, text width=26mm] (obs) at (0,0) {State: context, demand,\\ allocation, loss,\\ queue delay, on-backup};
+  \node[blkopt, text width=31mm] (pol) at (4.2,0) {Learned policy\\ Gen.\,1: multipliers $10^{a_s}$\\ Gen.\,2: residual $\pm 30\%$};
+  \node[blk, text width=26mm] (alloc) at (8.4,0) {Rule-based allocator\\ (proposed or\\ QoS-aware), renormalised};
+  \node[blkacc, text width=16mm] (gate) at (11.7,0) {Safety gate};
+  \node[blk, text width=19mm] (enf) at (14.6,0) {Enforce +\\ read back};
+  \draw[arr] (obs) -- (pol);
+  \draw[arropt] (pol) -- node[above,lbl]{$a$} (alloc);
+  \draw[arr] (alloc) -- (gate);
+  \draw[arr] (gate) -- (enf);
+  \draw[arr] (enf.south) -- ++(0,-1.0) -| node[pos=0.25,below,lbl]{reward from the measured interval; only verified transitions are learnable} (obs.south);
+\end{tikzpicture}

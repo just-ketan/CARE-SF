@@ -1,0 +1,188 @@
+\subsection{Network Continuity and Self-Healing Evaluation}
+\label{sec:eval-heal}
+
+This subsection asks whether CARS-SF keeps services connected when the backhaul fails, and whether it confirms recovery (Problem 1).
+
+\subsubsection{Outage}
+Fig.~\ref{fig:outage} shows the longest delivery gap of core-bound traffic for each fault and healing variant, measured from matched packets. Without healing, a fiber cut stopped core-bound service for about 15\,s, until the scripted repair. With full healing the outage was 0.17\,s or less. Across all four fault types, full healing reduced core-bound outage by 9.96\,s compared with no healing (claim C11; 95\% CI $[5.92, 13.99]$\,s, $r = -0.97$, Holm $p = 0.010$, 12 pairs). This is the strongest result of the evaluation.
+
+\begin{figure*}[!t]
+\centering
+\input{figures/outage}
+\caption{Longest delivery gap of core-bound flows per fault (mean of three seeds; error bars are 95\% CI half-widths). Healing removes almost all outage for cuts and degradation. Core-switch failure has no alternate path, so every variant suffers the full outage.}
+\label{fig:outage}
+\end{figure*}
+
+\subsubsection{Verification and timing}
+In the resilience runs with full healing, 25 recoveries were verified, none failed verification, and three escalations were raised, all for core-switch failures. The median time from the fault to verified restored service was 1.97\,s. This is longer than the packet-level outage because verification waits for two consecutive good probe ticks; it measures when the system \emph{knows} service is back, not when packets resumed. Under backhaul degradation, predictive detection switched to the standby path before the cut in every run, and the outage was 0.02\,s with prediction against 0.18\,s with reactive detection alone. Over all faults, full and reactive-only healing did not differ significantly in outage ($p = 0.43$), but full healing lost fewer education packets during failover (39 against 89, $p = 0.018$) and took less control time to restore (3.8 against 5.5\,s, $p = 0.026$; both exploratory).
+
+\subsubsection{Repeated cuts, OVS and 5G}
+With two cuts in one run, full healing recovered both times, with an outage of 0.12\,s. On real OVS, a fiber cut caused a 0.15\,s outage, repeated cuts were recovered, and no false failover occurred. On the 5G testbed, every recovery action in the 15 fault runs of the full system was verified; the backup path took over within 0.034\,s of control time after a fiber cut, and under degradation the system switched 5\,s after detecting the trend, before the cut.
+
+\subsubsection{What healing cannot do}
+Core-switch failure was detected, diagnosed and escalated in every run, on both the emulated network and 5G, but service to the core cloud was not restored (Fig.~\ref{fig:outage}), because the topology has no alternate path to it. We count this as correct detection and reporting, not as recovery. The quality check that gates fail-back is emulated, and the experiments say nothing about radio failures or real geographic networks.
+
+\subsection{Reinforcement Learning Evaluation}
+\label{sec:eval-rl}
+
+This subsection asks whether the optional learning layer improves on the rule-based allocator.
+
+\subsubsection{Simulation}
+Table~\ref{tab:rlsim} summarises the simulator results, each paired over the same test episodes on seeds disjoint from training and validation. Every policy beat its rule-based baseline in its own simulator. However, the residual policy was \emph{worse} than the rules on the held-out medical-emergency context on all three seeds. Doubling the SLA weight or quadrupling the loss weight in the reward did not change this pattern.
+
+\begin{table}[!t]
+\centering
+\caption{Learning-based control in simulation (paired over 30 test episodes)}
+\label{tab:rlsim}
+\footnotesize
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{2.6cm}X}
+\toprule
+Policy (baseline) & Result \\
+\midrule
+CEM priority (rules) & $+3.7\%$ reward, 95\% CI $[+282, +398]$ on 9{,}139; 30 wins, 0 losses \\
+PPO priority (rules) & $+3.0\%$ reward, 95\% CI $[+203, +348]$; 26 wins, 4 losses \\
+Residual PPO (rules), training contexts & $+3.2\%$, $+3.3\%$, $+3.6\%$ (three seeds) \\
+Residual PPO, held-out context & $-2.2\%$, $-0.4\%$, $-0.1\%$ (worse on every seed) \\
+Residual PPO, 1.3$\times$ load & $+0.7\%$ to $+2.1\%$ \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsubsection{Live network}
+On the network, no learned policy improved QoS over the rules in the predeclared tests. Residual RL against QoS-adaptive (C7) gave a mean class SLA difference of $+0.001$ (95\% CI $[-0.005, 0.006]$, Holm $p = 1.0$); safe residual RL (C8) gave $-0.000$ (95\% CI $[-0.004, 0.003]$). In the broad characterisation study, the priority-multiplier policies did not improve healthcare SLA share over DCH; CEM had a slightly higher weighted utility ($+0.007$, $p = 0.018$, 25 pairs), which did not survive Bonferroni correction. During development the residual policy was at times clearly harmful, which is how the starvation defect in Table~\ref{tab:rounds} was found.
+
+\subsubsection{Online learning}
+The only supported learning claim was C9: online residual learning beat the same policy with learning disabled by $+0.054$ (95\% CI $[0.043, 0.065]$, Holm $p = 0.018$). Two caveats limit it. First, the learning arm started from a learned state carried over from earlier runs, whereas the plan assumed a fresh start; this was found after the run. A post-hoc replication from a fresh start, outside the predeclared family and reported descriptively, gave a mean class SLA of 0.969 in the disaster scenario (against 0.920 without learning) and 0.878 in the medical emergency (against 0.874): the gain largely held in one scenario and largely disappeared in the other. Second, the control arm explores at random without learning, so C9 shows that learning recovers the cost of exploring, not that it beats the rules. The learner saw only 24--30 verified live decisions per run, far too few to expect convergence.
+
+\subsubsection{Why simulator gains did not transfer}
+Three reasons are visible in the data. (i) The rules already do most of the work: the residual is a small correction on a strong plan, and capacity borrowing redistributes idle capacity within milliseconds, so many corrections change little. (ii) The simulator is not the network: even after calibration, per-run loss error was about 2 percentage points, and the development defect showed that the simulator under-estimated the cost of starving TCP \cite{dulacarnold2021}. (iii) Generalisation was poor: the residual policy lost to the rules on the held-out context in simulation, so a live gain in emergencies was unlikely. A higher simulator reward is therefore not evidence of better QoS.
+
+\subsection{Integrated CARS-SF Evaluation}
+\label{sec:eval-5g}
+
+\subsubsection{The complete loop on the 5G testbed}
+The 5G validation ran the complete loop across all 32 combinations of four classes and eight scenarios, under its own predeclared plan. It compared four arms: \emph{No slicing}; \emph{Rules} (QoS-adaptive with address-pool identification); \emph{SliceNet} (QoS-adaptive with SliceNet on every flow); and \emph{Full} (the closed-loop policy with SliceNet). That gives 8 scenarios $\times$ 4 arms $\times$ 5 seeds = 160 runs. A cell passes if its mean SLA share over five seeds is at least 0.95.
+
+\begin{table}[!t]
+\centering
+\caption{5G validation, Full arm: SLA share per class and scenario (mean of five seeds; cells below 0.95 in bold). Cells passed: No slicing 19/32, Rules 26/32, SliceNet 24/32, Full 23/32.}
+\label{tab:v32}
+\footnotesize
+\begin{tabular}{lcccc}
+\toprule
+Scenario & Health. & Educ. & Agric. & General \\
+\midrule
+Normal & 1.000 & 1.000 & 1.000 & 1.000 \\
+School & 1.000 & 1.000 & 1.000 & 0.990 \\
+Harvest & 0.989 & 1.000 & 0.996 & 1.000 \\
+Disaster & \textbf{0.813} & 1.000 & \textbf{0.825} & 1.000 \\
+Medical emergency & \textbf{0.772} & 1.000 & \textbf{0.739} & 1.000 \\
+Fiber cut & 0.991 & 0.984 & 1.000 & \textbf{0.940} \\
+Backhaul degradation & 1.000 & \textbf{0.934} & 1.000 & \textbf{0.861} \\
+Core switch failure & 1.000 & \textbf{0.823} & 1.000 & \textbf{0.784} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The Full arm passed 23 of 32 cells (Table~\ref{tab:v32}). The nine failures have three causes. (i) In the disaster and medical emergency, healthcare and agriculture together approach the 100\,Mb/s uplink; these four cells also fail under Rules. Slicing limits the damage but cannot create capacity. (ii) Under core-switch failure, education and general, which are served from the core cloud, fail in every arm, because no alternate path exists. (iii) Three cells (general under fiber cut, education and general under degradation) fail only with SliceNet in the loop. They coincide with SliceNet's lowest flow accuracy, but their cause has not been diagnosed.
+
+The predeclared claims (Holm correction over V1--V5) split clearly. Slicing helped: Rules raised healthcare's SLA share over No slicing by $+0.225$ (V1; 95\% CI $[0.130, 0.320]$, $r = 0.92$, Holm $p < 0.001$), and the Full system raised the worst class by $+0.274$ (V2; $[0.192, 0.355]$, $r = 0.98$, Holm $p < 0.001$). SliceNet was non-inferior to address rules (V3; $-0.007$, $[-0.015, 0.001]$, above the $-0.02$ margin). Learning did not help: $-0.001$ in mean class SLA (V4; $[-0.006, 0.003]$, Holm $p = 0.32$) and $+2.7$ more persistent-violation ticks (V5; $[-0.4, 5.7]$, Holm $p = 0.09$), which points the wrong way.
+
+The loop itself worked as designed. Every Full run showed monitoring, identification, mapping, evaluation, applied-and-verified actions and completion without operator input. All 17 runs with a persistent violation triggered the learned correction, whose effect was then measured. Of 173 learned proposals reaching the gate, 81 were accepted and 92 rejected by the learned-plan rules; all 633 rate decisions were read back and matched. A preliminary 5G study with a 10\,Mb/s bottleneck (three seeds) had shown the same direction: healthcare 95th-percentile delay in the disaster scenario was 349\,ms with CARS-SF against 798\,ms without slicing.
+
+The validation also exposed a weakness of closed loops. The first attempt (on different seeds) was declared void: a simulated radio link failure left the healthcare UE without a working path for most of the runs, and the monitor reported the dead slice as healthy, because an empty queue shows zero loss. The monitor was fixed (a tick without a probe answer is now a breach), the testbed now checks every slice before and after each run, and the plan required fresh seeds. One later run that lost a radio link was repeated on the same seed under a rule written in advance. These failures came from the simulated radio, but they show that a loop is only as trustworthy as its monitoring.
+
+\subsubsection{Assessment against the three problems}
+Table~\ref{tab:assessment} judges each problem against the evidence. Table~\ref{tab:summary} consolidates the main measurements.
+
+\begin{table*}[!t]
+\centering
+\caption{How far CARS-SF addresses the three research problems}
+\label{tab:assessment}
+\footnotesize
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{3.0cm}>{\raggedright\arraybackslash}p{2.0cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{4.4cm}}
+\toprule
+Problem & Verdict & Evidence & What remains open \\
+\midrule
+P1: continuity under backhaul failure & Addressed for faults with an alternate path & Outage $-9.96$\,s against no healing (Holm $p = 0.010$); fiber-cut outage $\le 0.17$\,s, 0.15\,s on OVS; 25/25 recoveries verified; 15/15 on 5G & Core-switch failure only detected and escalated; emulated quality check; one standby path \\
+P2: heterogeneous QoS on a shared link & Partially addressed & Slicing protects healthcare against no slicing ($+0.117$; $+0.225$ on 5G); emergency healthcare 0.77$\to$0.92, 0.65$\to$0.89, 0.76$\to$0.93; safety and no-starvation held in all runs & Pooled healthcare gain not significant; agriculture pays; harvest regression; overload cells fail on 5G \\
+P3: changing demand and context & Partially addressed & Context helps healthcare where its direction is overloaded ($+0.032$, Holm $p = 0.023$); no effect where demand fits, as designed & No gain right after changes; prediction and fast reaction add nothing; context lowers mean and worst-class SLA \\
+Learning layer (G4) & Not established & Simulator gains of 3--4\%; no live gain (C7, C8, V4, V5) & Online gain confounded and not robust \\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+\begin{table*}[!t]
+\centering
+\caption{Consolidated measurements}
+\label{tab:summary}
+\scriptsize
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{2.9cm}>{\raggedright\arraybackslash}p{3.4cm}>{\raggedright\arraybackslash}p{2.5cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{3.3cm}}
+\toprule
+Metric & Result & Setup & Interpretation & Limitation \\
+\midrule
+Core-bound outage, full vs no healing & $-9.96$\,s $[-13.99, -5.92]$, Holm $p=0.010$ & Emulated, 4 faults $\times$ 3 seeds & Verified failover removes nearly all cut-related outage & Emulated quality check \\
+Healthcare SLA, QoS-adaptive vs DCH & $+0.043$ $[-0.006, 0.093]$, Holm $p=0.58$ & Final, 8 contended conditions & Gains in emergencies only & Harvest regression; agriculture falls \\
+Worst-class SLA, same comparison & $-0.000$ $[-0.023, 0.022]$ & Final & Inconclusive & Five seeds \\
+Context, critical class & $+0.032$ $[0.013, 0.050]$, Holm $p=0.023$ & Final, emergencies and timelines & Context helps where overloaded & Lower mean and worst-class SLA than context-blind \\
+Context where demand fits & $+0.001$ $[-0.002, 0.004]$ & Final, feasible & Equivalent, as designed & -- \\
+Reaction / prediction & $+0.002$ / $-0.002$, n.s. & Final, timelines and ramps & No benefit & One-second telemetry; few load shapes \\
+Residual RL vs rules & $+0.001$ (emulated); $-0.001$ (5G) & Final; 5G validation & No measurable live gain & Simulator gain 3.2--3.6\% \\
+Online vs no-learning control & $+0.054$ $[0.043, 0.065]$, Holm $p=0.018$ & Final, 2 conditions & Learning recovers exploration cost & Carried-over state; weaker fresh replication \\
+SliceNet, held-out measured & macro F1 0.947, accuracy 0.940 & Offline, 1{,}207 windows & Shape features identify services & Education/general confusion \\
+Synthetic-only training & macro F1 0.104 & Offline & Synthetic data alone is not enough & Same traffic-model family \\
+SliceNet vs address rules & $-0.004$ (emulated); $-0.007$ (5G) & Final; 5G & Non-inferior at $-0.02$ & General accuracy 0.68 on 5G \\
+Slicing vs none (5G) & healthcare $+0.225$; worst class $+0.274$ & 5G validation & Large protective effect & Simulated radio; equal 5QI \\
+5G cells passing $\ge 0.95$ & 23/32 (Full), 26/32 (Rules) & 5G validation & Not every combination achievable & Overload and topology limits \\
+Safety (R2, R3) & 0 failed verifications, 0 violations, 0 starvation & 540 final runs & Gate and read-back held & Checks invariants, not optimality \\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+\subsubsection{Interpreting the integrated results}
+\emph{Why recovery shows the clearest gain.} A backhaul cut is a large, binary event: without action, core-bound service stops for the whole fault; with action, it stops for a fraction of a second. The effect is far larger than run-to-run noise. Allocation decisions, in contrast, move a few percent of SLA share from one class to another, and the queues already do part of that job. Small effects need more seeds to detect, and they depend on which classes are compared.
+
+\emph{Why allocation creates trade-offs.} In an overloaded direction, every megabit given to one slice is taken from another. QoS-targeted allocation lifted healthcare in emergencies by giving its video room to burst, and agriculture paid as the declared priorities asked. The harvest regression shows the reverse: a policy that treats every slice equally in everyday contexts also takes burst room from healthcare when the link is short. Choosing between these outcomes is an operator policy decision, which CARS-SF makes explicit and auditable rather than settles.
+
+\emph{Why identification errors matter.} The classifier decides which queue a flow enters, and the demand estimator follows that decision. A misclassified flow therefore gets the wrong treatment and also distorts the measured demand of the slice it lands in. The fallback places uncertain flows in best effort rather than in a protected slice, but it cannot correct a confident mistake. Where devices belong to one institution, address-based identification remains simpler and slightly safer.
+
+\emph{What this means for rural operators.} Within the limits of this study, four practical points follow. A standby backhaul with fast, verified failover gives the most reliable benefit. Transport-level slicing can protect a critical service under contention, but only by redistributing capacity, so the operator should choose and declare who loses. Simple measurement-driven rules performed as well as prediction and learning here, and are easier to check. Every action should be verified on the device, because a requested allocation is not the same as an applied one.
+
+\subsection{Statistical Analysis and Threats to Validity}
+\label{sec:eval-stats}
+
+\subsubsection{Statistical procedure}
+Every comparison pairs two schedulers on the same condition and seed, so both see the same scenario, traffic, capacity and fault timing; the unit of analysis is one run. For each claim the analysis computes the mean paired difference with a 95\% $t$-interval, a two-sided Wilcoxon signed-rank test \cite{wilcoxon1945}, and the matched-pairs rank-biserial correlation \cite{kerby2014}
+\begin{equation}
+  r = \frac{R^{+} - R^{-}}{R^{+} + R^{-}},
+  \label{eq:rbc}
+\end{equation}
+where $R^{+}$ and $R^{-}$ are the rank sums of the positive and negative differences. In words, $r$ is the share of evidence favouring one arm minus the share favouring the other, from $-1$ to $+1$. The Wilcoxon test was chosen because SLA shares are bounded and often bunched at 1.0, so their differences are not normally distributed. The primary claims of each predeclared study form one family, corrected with Holm's step-down method \cite{holm1979} at $\alpha = 0.05$: the $k$ $p$-values are sorted, and the $j$-th smallest is compared with $\alpha/(k-j+1)$, stopping at the first that fails. Non-inferiority and equivalence claims (C2, C4, C10, V3) are decided by the confidence interval against a predeclared margin.
+
+\begin{figure*}[!t]
+\centering
+\input{figures/forest}
+\caption{All predeclared SLA-share claims as mean paired differences with 95\% confidence intervals (C11, in seconds, and V5, in ticks, are omitted). Positive values favour the first-named arm. Only C3a, C9, V1 and V2 exclude zero in the claimed direction.}
+\label{fig:forest}
+\end{figure*}
+
+Fig.~\ref{fig:forest} shows every SLA-share claim with its confidence interval. Most intervals cross zero. A non-significant result means ``no detectable difference with five seeds'', not ``proven equal''; only C4 was designed to show equivalence. Exploratory comparisons outside the predeclared families, such as the ablation or the post-hoc learning replication, are reported for context and are not confirmed results.
+
+\subsubsection{Threats to validity}
+\textbf{Generated traffic.} All traffic comes from seeded parametric models, not from traces of real rural users. The burst parameters set how much headroom each class needs, so different traffic could change the allocation results, and the education/general confusion is partly a property of these models.
+
+\textbf{Limited topology.} The emulated network has one bottleneck, one edge site, one core and one standby path. Real rural networks may have wireless hops, several sites and other failure patterns.
+
+\textbf{Few seeds.} The final evaluation used five seeds per condition and the resilience study three. Many intervals are wide, and small real effects may go undetected.
+
+\textbf{Simulated radio.} The 5G testbed has a real core and user plane but a simulated radio: no radio scheduling, no over-the-air measurement and no radio delay. All slices shared one 5QI and rate decisions did not reach the core's policy functions. The 5G results show transport and user-plane behaviour, not radio slicing, and do not establish standards compliance.
+
+\textbf{Measurement and switch type.} Most emulated runs used Linux bridges; only 33 used real OVS, and those predate the 5G closed-loop extensions. The fail-back quality check is emulated. One-way delay relies on a shared clock that a real distributed network would not have.
+
+\textbf{Classification transfer.} SliceNet was trained and tested on traffic from the same model family. Its accuracy on real application traffic is unknown.
+
+\textbf{Capacity limits.} In the emergencies demand exceeded the uplink, so those results test graceful degradation, not success.
+
+\textbf{Learning uncertainty.} Live learning had few decisions per run, the online comparison had a carried-over-state confound, and the simulators differ from the network in known ways. A small learning benefit cannot be ruled out; it was not detected.
+
+\textbf{Version drift and post-hoc analysis.} Later extensions for the 5G loop changed the code after the emulated evaluation was frozen; the frozen evaluation remains the reference for emulated claims, and the 5G validation used a single later version. Hypotheses from the development rounds were stated after diagnosis; only claims C1--C11 and V1--V5 were predeclared.

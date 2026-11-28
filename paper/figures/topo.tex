@@ -1,0 +1,15 @@
+% Figure source: fig:topo (TikZ/PGFPlots; data paths are relative to the paper root)
+\begin{tikzpicture}[scale=0.92, every node/.style={transform shape}]
+  \node[blk, text width=17mm] (ues) at (0,0) {8 UEs\\ (2 per class)};
+  \node[blk] (sr) at (3.2,0) {rural switch};
+  \node[blk] (se) at (9.4,0) {edge switch};
+  \node[blk] (sc) at (14.0,0) {core switch};
+  \node[blk, text width=22mm] (edge) at (9.4,1.9) {edge servers\\ (edge + 2 MEC)};
+  \node[blk, text width=18mm] (core) at (17.2,0) {core-cloud\\ server};
+  \draw (ues) -- node[above,lbl]{unshaped} (sr);
+  \draw[line width=1.6pt, draw=accent] (sr) -- node[above,lbl]{rural link, 100\,Mb/s each way} node[below,lbl]{HTB + fq\_codel at both ends} (se);
+  \draw (edge) -- (se);
+  \draw[line width=1pt] (se) -- node[above,lbl]{fiber, 20\,ms} (sc);
+  \draw[dashed, draw=soft] (se.south) -- ++(0,-1.0) -| node[pos=0.25,below,lbl]{standby backhaul: 50\,Mb/s, 40\,ms (down at start)} (sc.south);
+  \draw (sc) -- (core);
+\end{tikzpicture}

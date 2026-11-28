@@ -1,0 +1,59 @@
+\section{Related Work and Research Gaps}
+\label{sec:related}
+
+This section reviews work related to the three problems and identifies what remains open. It does not try to survey 5G as a whole. Section~\ref{sec:gaps} brings the findings together as a set of research gaps.
+
+\subsection{Rural 5G Connectivity and Network Continuity}
+
+The ITU's 2023 figures show that Internet use in rural areas still lags far behind urban areas \cite{itu2023}. Yaacoub and Alouini survey technologies for rural connectivity and argue that the cost of backhaul is the main limitation in serving rural and underprivileged areas \cite{yaacoub2020}. Chiaraviglio \textit{et al.} study whether 5G can be brought to rural and low-income areas and conclude that it is feasible only with careful, cost-driven design choices \cite{chiaraviglio2017}. These studies explain why rural networks tend to have few links, limited capacity and little redundancy.
+
+What these studies do not address is operational: how a rural network should keep services running when its backhaul fails, and how it should share a thin link between competing services in real time. These questions belong to network management rather than network planning, and they are the focus of this paper.
+
+\subsection{Network Slicing and QoS Differentiation}
+
+Foukas \textit{et al.} survey network slicing in 5G and describe open problems in resource sharing, isolation and management \cite{foukas2017}. Ordonez-Lucena \textit{et al.} explain how SDN and NFV make slicing possible \cite{ordonez2017}, Zhang \textit{et al.} discuss resource management and mobility in sliced networks \cite{zhang2017}, and Afolabi \textit{et al.} survey slicing principles and enabling technologies \cite{afolabi2018}. In the 3GPP architecture each slice is identified by an S-NSSAI (a slice/service type plus an optional differentiator), and QoS flows are described by a 5G QoS Identifier (5QI) \cite{3gpp23501}. Limani \textit{et al.} demonstrate slice isolation across the radio, transport and core domains of a 5G standalone testbed \cite{limani2024}. Management of slices is specified in 3GPP TS 28.530 \cite{3gpp28530}, orchestration of virtualised functions in ETSI NFV-MANO \cite{etsi_nfv_man001,etsi2012}, and O-RAN adds RAN Intelligent Controllers that can steer radio resources per slice \cite{polese2023}.
+
+On the transport side, Linux provides Hierarchical Token Bucket (HTB) queueing for rate sharing with borrowing \cite{devera2002htb}, and fq\_codel for per-flow fair queueing with delay-based active queue management \cite{rfc8290,rfc8289,nichols2012}. These tools can enforce a slice's share of a link.
+
+This work defines how slices are identified, isolated and managed. It leaves open how capacity on a shared, scarce link should be divided between slices from moment to moment, what should happen when demand exceeds capacity, and how to confirm that an intended allocation was actually applied.
+
+\subsection{Context-Aware and Demand-Adaptive Resource Allocation}
+
+Asakipaam \textit{et al.} survey resource provisioning in 5G slicing, including optimisation and learning methods \cite{asakipaam2023}. Several studies adapt slice resources to predicted demand. Sciancalepore \textit{et al.} forecast mobile traffic to provision slices and admit slice requests while respecting their agreements \cite{sciancalepore2017}. DeepCog uses deep learning to forecast the capacity each slice will need, balancing over-provisioning against unmet demand \cite{bega2019}. Classical exponential smoothing with a trend term, such as Holt's method \cite{holt2004}, is a common baseline for such forecasts.
+
+These approaches show that adapting to demand can improve resource use in their settings. Two questions remain less explored for a small rural network. First, how should non-traffic context, such as an emergency declared by an operator, change resource decisions, and in which conditions does it make a measurable difference? Second, when telemetry is available every second, does forecasting add anything over simply reacting to the latest measurement?
+
+\subsection{Traffic Classification and Learning-Based Network Management}
+
+To allocate capacity per service, the network must know the service of each flow. Moore and Zuev classified traffic from flow statistics \cite{moore2005}, Nguyen and Armitage surveyed machine-learning classification \cite{nguyen2008}, and later work applied convolutional networks to packet data \cite{wang2017}. Badawadagi and Manoj Kumar proposed SliceNet, a hybrid CNN that selects a slice from network KPIs \cite{badawadagi2024}. A known weakness in this area is data leakage: features that reveal the label (such as fixed ports) or train/test splits that put related samples on both sides can inflate reported accuracy \cite{arp2022,kaufman2012}.
+
+Reinforcement learning (RL) has been applied to resource management \cite{mao2016} and to many networking tasks \cite{luong2019}. Common methods include the cross-entropy method (CEM) \cite{deboer2005} and proximal policy optimisation (PPO) \cite{schulman2017}. Residual policy learning trains a correction on top of an existing controller \cite{silver2018}, and safe RL restricts what a learned policy may do \cite{garcia2015}. Dulac-Arnold \textit{et al.} describe why RL that works in simulation is hard to carry into real systems, including limited samples and simulator mismatch \cite{dulacarnold2021}.
+
+Learning-based classifiers and controllers can work well, but reported gains are often measured offline or in simulation. Whether they hold inside a live control loop, with leakage-free inputs and under the same safety limits as a rule-based controller, needs to be tested directly.
+
+\subsection{Network Monitoring and Self-Healing}
+
+Self-organising networks aim to configure, optimise and heal themselves with little human involvement; Aliu \textit{et al.} survey this area for cellular networks \cite{aliu2013}. In transport networks, failures are usually detected with fast hello protocols such as BFD \cite{rfc5880}, and link quality is measured with OAM tools such as ITU-T Y.1731 \cite{y1731}. These mechanisms detect faults and trigger protection switching. They do not, by themselves, confirm that the services using the network have recovered after a switch, nor do they decide how the reduced capacity of a backup path should be shared between services.
+
+\subsection{Research Gaps and Motivation for CARS-SF}
+\label{sec:gaps}
+
+Table~\ref{tab:gaps} brings these observations together. It lists four gaps that follow from the three problems and one that follows from their combination. For each gap it states what existing work provides, what remains open, why that matters for a rural network, and how CARS-SF responds. We do not claim that no work addresses these points; we claim that they are not commonly addressed together for a rural shared link, with every decision checked on the network.
+
+\begin{table*}[!t]
+\centering
+\caption{Research gaps and how CARS-SF addresses them}
+\label{tab:gaps}
+\footnotesize
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{2.4cm}>{\raggedright\arraybackslash}p{3.5cm}>{\raggedright\arraybackslash}p{3.4cm}>{\raggedright\arraybackslash}p{3.2cm}>{\raggedright\arraybackslash}X}
+\toprule
+Gap & What existing work provides & What remains open & Why it matters & CARS-SF response \\
+\midrule
+G1: Verified continuity (P1) & Failure detection and protection switching \cite{aliu2013,rfc5880,y1731}; rural backhaul limits \cite{yaacoub2020,chiaraviglio2017} & Confirming that services recovered after a switch; reporting faults a backup cannot bypass; sharing a smaller backup link & A switch that does not restore service looks like success to the operator & Loop-free failover, probe-verified recovery, escalation of unrecoverable faults, backup capacity passed to the allocator \\
+G2: Differentiation on a scarce shared link (P2) & Slice architecture and isolation \cite{foukas2017,afolabi2018,limani2024}; HTB and fq\_codel enforcement \cite{devera2002htb,rfc8290} & Per-direction allocation with explicit behaviour under overload; checking that allocations reached the queues & Rural links are often overloaded, and an unapplied allocation protects nobody & Per-direction QoS-aware allocator with feasibility regimes, anti-starvation guard, safety gate and kernel read-back \\
+G3: Context and changing demand (P3) & Demand forecasting for slice provisioning \cite{sciancalepore2017,bega2019} & When operating context helps beyond measured demand; whether forecasting helps with fast telemetry & Emergencies change what matters, not only how much traffic there is & Context as declared priorities and degradation policy; tested against context-blind, reactive and oracle baselines \\
+G4: Trustworthy learning components & Traffic classifiers \cite{nguyen2008,wang2017,badawadagi2024}; RL in networking \cite{mao2016,luong2019} & Leakage-free evaluation; live gains of RL under safety limits \cite{arp2022,dulacarnold2021} & Inflated accuracy or simulator-only gains lead to wrong deployment decisions & Shape-only classifier with group hold-out and abstention; RL only as a gated correction, tested live \\
+G5: Integration & Each function studied mostly in isolation & Interaction of identification, allocation, enforcement and recovery in one loop & Recovery changes capacity; classification changes demand per slice & One closed loop on an emulated rural network and a 5G core testbed \\
+\bottomrule
+\end{tabularx}
+\end{table*}

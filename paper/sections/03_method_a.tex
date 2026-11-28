@@ -1,0 +1,256 @@
+\section{CARS-SF: Proposed Methodology}
+\label{sec:method}
+
+\subsection{Network Slicing as the Solution Foundation}
+\label{sec:why-slicing}
+
+The gaps in Section~\ref{sec:gaps} share one starting point: different services need different treatment on the same link. Network slicing is built for exactly this. It lets the network keep services apart, attach separate rules and resources to each, and reason about them as units. CARS-SF therefore uses one slice per service class and builds the missing functions around the slices. The design follows seven principles, each tied to a problem or gap:
+
+\begin{itemize}
+  \item \textbf{Separate services} (P2): each service class is a slice with its own queue, floor and SLA, so one class cannot hide inside another's traffic.
+  \item \textbf{Know the operating context} (P3, G3): context such as ``school hours'' or ``disaster'' sets which slices matter most and how to degrade when capacity runs out.
+  \item \textbf{Identify the service of each flow} (P2, G4): a classifier maps flows to slices when the device address is not enough.
+  \item \textbf{Turn requirements into rates} (P2, G2): a QoS-aware allocator converts measured demand and SLA targets into a rate per slice and per link direction.
+  \item \textbf{Verify every decision} (G2): a plan is applied only if it passes a safety check, and it counts as applied only if the kernel confirms it.
+  \item \textbf{Measure outcomes} (P2, P3): monitoring checks each slice against its SLA and feeds the next decision.
+  \item \textbf{Recover and confirm} (P1, G1): self-healing restores connectivity on a standby path and counts recovery only when probes confirm it.
+\end{itemize}
+
+Fig.~\ref{fig:problems} shows how the problems, gaps and mechanisms connect, and where each is evaluated. Learning-based control is kept as an optional, gated layer (G4). The rest of this section describes each mechanism.
+
+\begin{figure*}[!t]
+\centering
+\input{figures/problems}
+\caption{From research problems to the CARS-SF design. Each problem leads to a gap (Section~\ref{sec:gaps}) and to a mechanism built on per-service slices; each mechanism is evaluated in the section shown. Learning-based control is optional and always passes the same safety gate.}
+\label{fig:problems}
+\end{figure*}
+
+\subsection{Proposed CARS-SF Architecture}
+\label{sec:arch}
+
+CARS-SF has four functional planes (Fig.~\ref{fig:arch}). The \emph{data plane} carries user traffic across the shared rural link, which is the only point of contention. The \emph{monitoring plane} collects interface and queue counters, delay probes, link-state events and packet captures. The \emph{control plane} turns context and measured demand into an allocation, checks it, enforces it and verifies it. The \emph{recovery plane} detects backhaul failures and changes the path. An optional learning policy sits beside the control plane.
+
+\begin{figure*}[!t]
+\centering
+\input{figures/arch}
+\caption{CARS-SF architecture. Solid arrows run on every control tick. The orange path is the recovery plane: the self-healing engine switches the backhaul and passes the new capacity to the allocator as a constraint. The dashed block is optional: a learned policy may correct the allocation, but its output still passes the safety gate. Radio-resource scheduling is outside the framework.}
+\label{fig:arch}
+\end{figure*}
+
+The components and their responsibilities are:
+
+\begin{itemize}
+  \item \textbf{Context engine:} derives the operating context from a clock, a season calendar, alerts and an optional operator override, and selects the matching priorities, design demand and degradation policy (Section~\ref{sec:context}).
+  \item \textbf{Telemetry:} reads, once per second, interface counters, per-slice queue statistics in both directions, round-trip probes to each service and a fast link-state watcher. Missing counters or stale probes mark the tick as unhealthy, so missing data is never read as ``zero traffic''.
+  \item \textbf{Service identification (SliceNet):} assigns each flow to a slice. By default the device address decides the slice, which suits devices owned by one institution; SliceNet classifies flows when that is not possible (Section~\ref{sec:classify}).
+  \item \textbf{Demand estimator:} measures the offered load of each slice in each direction (Section~\ref{sec:context}).
+  \item \textbf{Allocator, safety gate and enforcer:} compute a rate per slice and direction, reject unsafe plans, write the rates to the queues and read them back (Section~\ref{sec:alloc}).
+  \item \textbf{Monitoring:} checks each slice against its SLA (Section~\ref{sec:monitor}).
+  \item \textbf{Self-healing:} changes the path directly, but influences bandwidth only through constraints passed to the allocator, which stays the single owner of the allocation (Section~\ref{sec:monitor}).
+  \item \textbf{Optional learning policy:} may rescale priorities or correct rates (Section~\ref{sec:rl}).
+\end{itemize}
+
+The same control logic runs unchanged in the two environments used in this paper, an emulated rural network and a 5G core testbed (Section~\ref{sec:eval-setup}). Only the enforcement points and the way faults act on the network differ.
+
+\subsection{Service Classes and Scenario Design}
+\label{sec:classes}
+
+\subsubsection{Service classes}
+CARS-SF defines four service classes, each mapped to one slice (Table~\ref{tab:classes}). The classes reflect the main users of a rural network: a health post, a school, farms and households. Each class has a minimum rate (floor), an SLA, a queueing priority (healthcare first, general last) that decides which class may borrow spare capacity first, and a queue profile (Section~\ref{sec:alloc}). Healthcare and agriculture traffic flows mainly \emph{up} from users to edge servers; education and general traffic flows mainly \emph{down} from core-cloud servers. This matters because each direction of the link is planned separately.
+
+\begin{table}[!t]
+\centering
+\caption{Service classes (slices)}
+\label{tab:classes}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lcccc}
+\toprule
+Class & Floor & SLA: delay/jitter/loss & CoDel & Direction, \\
+ & (Mb/s) & (ms/ms/\%) & (ms) & server \\
+\midrule
+Healthcare & 5 & 50/10/1.0 & 12/120 & up, edge \\
+Education & 2 & 150/30/2.0 & 25/250 & down, core \\
+Agriculture & 1 & 250/50/2.0 & 25/250 & up, edge \\
+General & 1 & 500/200/5.0 & 5/100 & down, core \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsubsection{Applications and workload}
+Each class contains four applications (Table~\ref{tab:apps}). Each application has its own traffic model, transport protocol, direction, server location and SLA, which may be stricter than its class SLA (for example, ECG streaming tolerates only 0.1\% loss). The traffic models are seeded and parametric: variable-bit-rate video, voice, periodic sensor reports, on/off sources, request--response web traffic, bulk TCP transfers and chunked TCP streaming. Each application runs as two independent streams. The workload represents typical rural services; it is not replayed from traces of real users.
+
+\begin{table*}[!t]
+\centering
+\caption{Applications in the four service classes (nominal rate in Mb/s before scenario scaling; SLA as one-way delay / jitter in ms and loss in \%)}
+\label{tab:apps}
+\footnotesize
+\begin{tabular}{llllrll}
+\toprule
+Class & Application & Traffic model & Protocol, direction & Rate & Server & SLA (D/J/L) \\
+\midrule
+Healthcare & Telemedicine consultation & VBR video & UDP, up & 4.0 & edge & 50/10/1.0 \\
+ & ECG streaming & periodic IoT & UDP, up & 0.08 & edge & 20/5/0.1 \\
+ & Emergency voice & VoIP & UDP, up & 0.03 & edge & 30/10/1.0 \\
+ & Connected ambulance telemetry & on/off & UDP, up & 1.5 & edge & 20/10/1.0 \\
+Education & Live virtual classroom & VBR video & UDP, down & 20.0 & core & 150/30/2.0 \\
+ & Digital library downloads & bulk TCP & TCP, down & 40.0 & core & 300/100/5.0 \\
+ & Online examination & web & TCP, down & 3.0 & core & 150/50/2.0 \\
+ & Learning management system & web & TCP, down & 8.0 & core & 300/100/5.0 \\
+Agriculture & Soil moisture sensors & periodic IoT & UDP, up & 0.0008 & edge & 1000/500/5.0 \\
+ & Weather station & periodic IoT & UDP, up & 0.0008 & edge & 1000/500/5.0 \\
+ & Drone crop surveillance & VBR video & UDP, up & 8.0 & edge & 250/50/2.0 \\
+ & Smart irrigation control & on/off & UDP, up & 0.2 & edge & 500/200/5.0 \\
+General & Web browsing & web & TCP, down & 4.0 & core & 500/200/5.0 \\
+ & Video streaming (DASH) & chunked TCP & TCP, down & 15.0 & core & 400/150/5.0 \\
+ & Social media & web & TCP, down & 3.0 & core & 500/200/5.0 \\
+ & Mobile banking & web & TCP, down & 0.5 & core & 300/100/2.0 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsubsection{Scenarios}
+Eight scenarios represent the situations a rural network faces (Table~\ref{tab:scenarios}). Three are everyday contexts with shifting demand (normal day, school hours, harvest). Two are emergencies in which healthcare dominates (disaster, medical emergency). Three are failure scenarios that test continuity (fiber cut, gradual backhaul degradation ending in a cut, and failure of the core switch). Each scenario defines a design demand per class, a priority weight per class, and a \emph{degradation policy}. In everyday contexts the policy is \emph{proportional}: if demand does not fit, every slice loses the same fraction of its shortfall. In emergency and failure contexts it is \emph{priority}: critical slices are served first. Recovery tests also use a repeated-cut scenario with two cuts in one run.
+
+\begin{table*}[!t]
+\centering
+\caption{The eight scenarios: design demand (Mb/s, for a 100\,Mb/s link), priority weights $w$ and degradation policy}
+\label{tab:scenarios}
+\footnotesize
+\begin{tabular}{lcccc|c|cccc|ll}
+\toprule
+ & \multicolumn{4}{c|}{Demand (H/E/A/G)} & Total & \multicolumn{4}{c|}{Priority $w$ (H/E/A/G)} & Policy & Fault \\
+\midrule
+Normal & 20 & 20 & 20 & 20 & 80 & 5 & 4 & 3 & 1 & proportional & -- \\
+School & 5 & 80 & 10 & 50 & 145 & 5 & 5 & 2 & 1 & proportional & -- \\
+Harvest & 5 & 20 & 80 & 50 & 155 & 5 & 3 & 5 & 1 & proportional & -- \\
+Disaster & 90 & 5 & 5 & 20 & 120 & 10 & 1 & 1 & 1 & priority & -- \\
+Medical emergency & 95 & 5 & 5 & 10 & 115 & 15 & 1 & 1 & 1 & priority & -- \\
+Fiber cut & 40 & 15 & 15 & 30 & 100 & 10 & 2 & 2 & 1 & priority & cut at 33\%, repair at 66\% \\
+Backhaul degradation & 40 & 15 & 15 & 30 & 100 & 10 & 2 & 2 & 1 & priority & +15\,ms, +0.3\% loss/s; cut at 70\% \\
+Core switch failure & 40 & 15 & 25 & 30 & 110 & 10 & 2 & 3 & 1 & priority & fail at 33\%, repair at 66\% \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsubsection{Demand, context and direction}
+A total demand above 100\,Mb/s does not by itself mean overload, because each direction of the link is shaped separately. In a disaster, healthcare's 90\,Mb/s is mostly uplink and fits within the 100\,Mb/s uplink, even though the total offered load is 120\,Mb/s. CARS-SF therefore splits each class's demand into uplink and downlink parts using the share of its applications' nominal rate that flows in each direction. Context can also change during a run. A \emph{rural day} timeline represents a harvest-season weekday with school hours and a flood alert that is later cleared. A \emph{medical night} timeline raises and later clears a night-time medical emergency. Three further workloads change load (a ramp, a surge and an emergency ramp) without changing context.
+
+\subsection{Dataset Design}
+\label{sec:dataset}
+
+\subsubsection{Motivation}
+Service identification needs labelled flow records, and the learning simulators need realistic per-service traffic. We are not aware of a public dataset that combines rural service classes, per-flow QoS measurements and operating context in one schema. CARS-SF therefore uses a dataset built in two ways, the Rural Service Network Slicing Dataset (RSNSD), with one shared schema so that synthetic and measured data can be compared but never silently mixed.
+
+\subsubsection{Two data paths}
+Fig.~\ref{fig:datapaths} shows the two paths. The \emph{synthetic path} generates flow records with a chain of parametric models: scenario, application mix, flow behaviour, context and QoS. The \emph{measured path} captures packets at every endpoint during emulated or 5G runs, matches each packet between sender and receiver, cuts the result into 5-second flow windows, and maps each window to the same schema. Every record carries four provenance fields: its source (synthetic, emulated-network measurement or 5G-testbed measurement), the schema version, the random seed and a configuration identifier.
+
+\begin{figure*}[!t]
+\centering
+\input{figures/datapaths}
+\caption{Dataset generation. Synthetic and measured records share one schema but keep their source tag, so a model trained on one source can be tested on the other without the two being mixed.}
+\label{fig:datapaths}
+\end{figure*}
+
+\subsubsection{Structure}
+The base schema has 89 columns: 85 shared by all sources and four legacy label columns from the first version of the dataset. Table~\ref{tab:schema} groups the columns. Each field is also tagged with a category that depends on the source: measured, derived, configured, synthetic, label, identifier or provenance. A delay value, for example, is \emph{measured} in an emulated record but \emph{synthetic} in a generated one. Radio fields (signal strength, SINR, RSRP, RSRQ, CQI, resource blocks, handover) are kept for compatibility. In emulated records they are filled from scenario settings, tagged as configured, and never used as model inputs, because there is no radio to measure.
+
+\begin{table*}[!t]
+\centering
+\caption{Column groups of the 89-column schema and their use as classifier inputs}
+\label{tab:schema}
+\footnotesize
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{3.0cm}c>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{3.4cm}}
+\toprule
+Group & Cols. & Examples & Classifier input? \\
+\midrule
+Flow volume and rate & 11 & duration, packet and byte counts per direction, packet and byte rate, start/end time & counts and rates yes; timestamps no \\
+Link/IP header & 13 & EtherType, VLAN, TTL, DSCP, ECN, IP length, fragmentation & DSCP, TTL, version no (shortcuts) \\
+Transport & 10 & protocol, ports, SYN/ACK/FIN/RST counts, window, retransmissions & ports and protocol no; flag counts yes \\
+Timing & 8 & inter-arrival mean/std/min/max, per-direction inter-arrival, active and idle time & yes \\
+Packet size & 10 & mean, median, min, max, std, variance, range, skewness, kurtosis, CV & yes \\
+QoS outcome & 9 & one-way delay, jitter, loss, throughput, goodput, utilisation, queueing delay, retransmission rate & no (depends on the slice decision) \\
+Context and radio & 14 & network/cell load, users, device, mobility, time of day, SINR, RSRP, CQI, resource blocks & no (scenario-set in emulation) \\
+Labels and identifiers & 10 & flow and slice IDs, service class, application, slice type, priority, allocated slice, SLA satisfied, QoS score, reward & no \\
+Legacy labels & 4 & service type, application name, slice type, priority & no \\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+\subsubsection{Synthetic generation and reproducibility}
+The released synthetic set has 108{,}000 records: 6{,}000 per scenario across 18 synthetic scenarios (healthcare 35{,}987; education 17{,}750; agriculture 20{,}651; general 33{,}612). The synthetic scenarios are a broader set than, and not identical to, the eight network scenarios above. Generation is seeded so that the same seed reproduces the same file byte for byte. Each release stores its seed, configuration, class counts, a SHA-256 digest, the code version, the validation result and a statistical quality score (90.77 out of 100 for the released set).
+
+\subsubsection{Measured data and labels}
+For classification, 18 emulated collection runs produced 4{,}697 packet-matched flow windows. The service label of each window comes from the traffic generator, which knows which application it started. The SLA label of each window is computed from its measured delay, jitter and loss (Section~\ref{sec:monitor}). Labels are used only as training targets and for scoring.
+
+\subsubsection{Validation}
+Data are rejected, not corrected, when they break the schema: a dataset fails on any missing column, non-numeric value in a numeric field, label outside the four classes, negative or missing non-negative quantity (missing delay is allowed only for measured windows with no delivered packet), loss outside $[0, 100]$\%, goodput above throughput, inconsistent packet counts, or the wrong source or schema version. A second check covers class balance, physical consistency, measurement coverage and the expected rise of delay with load.
+
+\subsubsection{Synthetic versus measured data}
+The synthetic data are generated, not collected from rural users, and serve to build and test the classification pipeline. The measured data come from real packets on real kernel queues, but those packets are produced by the parametric traffic models. They are measurements of emulated traffic, not of field traffic. Section~\ref{sec:eval-class} shows that a classifier trained on synthetic data alone does not transfer to measured data.
+
+\subsection{Feature Engineering}
+\label{sec:features}
+
+\subsubsection{From packets to flow windows}
+Every user and server interface is captured with a 128-byte snapshot length. Each packet is matched between the sender's and the receiver's capture using addresses, ports, IP identifier, TCP sequence and acknowledgement numbers and a payload prefix (each UDP payload starts with a sequence number). In the emulated network all hosts share one clock, so the receive time minus the send time is the true one-way delay. For each flow and 5-second window the pipeline computes:
+
+\begin{itemize}
+  \item \textbf{one-way delay}: mean and 95th percentile over delivered packets in the flow's data direction;
+  \item \textbf{jitter}: mean absolute difference of consecutive one-way delays, in the style of RFC~3550 \cite{rfc3550};
+  \item \textbf{loss}: share of packets sent but never received, ignoring the last second, which may still be in flight;
+  \item \textbf{queueing delay}: one-way delay above the path's propagation delay;
+  \item \textbf{throughput and goodput}: delivered bytes per window, goodput excluding retransmissions.
+\end{itemize}
+
+The data direction of a flow is the direction that carried more bytes. These QoS values are used to judge SLA satisfaction. They are not given to the classifier.
+
+\subsubsection{Why traffic-shape features}
+A classifier at a gateway sees packet sizes, timing, direction and TCP flags. It cannot know in advance the delay or loss a flow will get, because those depend on which slice the flow is placed in; using them would make classification circular. Port numbers, DSCP marks and timestamps are also excluded. In this workload each application has a fixed port and DSCP value, so a model could memorise them and look accurate without learning anything about behaviour.
+
+Table~\ref{tab:shape} lists the 31 shape features. A gap of more than 5\,ms starts a new burst, and gaps longer than 0.5\,s count as idle time. These features separate the services in intuitive ways. Periodic sensors send small packets at very regular intervals. Video sends large packets in bursts at the frame rate. Bulk TCP has a strongly one-sided byte share with many small acknowledgements in the reverse direction. Web traffic alternates short requests and larger responses separated by idle gaps.
+
+\begin{table}[!t]
+\centering
+\caption{The 31 traffic-shape features (one flow, one 5-s window)}
+\label{tab:shape}
+\footnotesize
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{1.6cm}c>{\raggedright\arraybackslash}X}
+\toprule
+Group & No. & Features \\
+\midrule
+Volume & 9 & packet and byte counts; forward and backward packet and byte counts; forward byte share; packet and byte rate \\
+Timing & 7 & mean, std, min, max inter-arrival time; coefficient of variation; forward and backward mean inter-arrival time \\
+Packet size & 7 & mean, median, min, max, std size; forward and backward mean size \\
+Activity & 4 & active time; idle time (gaps $>0.5$\,s); burst count (gaps $>5$\,ms); packets per burst \\
+TCP control & 4 & SYN, FIN, RST counts; share of small packets \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsubsection{Packet-sequence representation}
+For the second classifier, the first 32 packets of a flow form a $3 \times 32$ sequence: the signed packet size divided by 1500 (positive from user to server), the logarithm of one plus the inter-arrival time in milliseconds, and a flag for TCP control packets. Shorter flows are padded.
+
+\subsection{Traffic Classification}
+\label{sec:classify}
+
+The classifier, SliceNet, decides which slice a flow belongs to (Fig.~\ref{fig:slicenet}). Its output is only a label: it decides which queue the flow enters, not how much capacity that queue receives. Capacity is decided by the allocator from the total demand of each slice. (SliceNet shares its name with an earlier KPI-based slice selector \cite{badawadagi2024}, but it is a separate design with different inputs.)
+
+\begin{figure*}[!t]
+\centering
+\input{figures/slicenet}
+\caption{In-loop service identification. A flow is decided early, checked again with full 5-s windows, and placed in best effort if the model keeps abstaining. An untrained model raises an error; ground truth is never used in place of a prediction.}
+\label{fig:slicenet}
+\end{figure*}
+
+\subsubsection{Models}
+The main model is a Random Forest \cite{breiman2001} with 200 trees, a maximum depth of 16 and class weights balanced by frequency, using the 31 shape features. The second model is a two-branch 1D-CNN. Its sequence branch applies three 1D convolutions (32, 64 and 64 channels, kernel size 3, each with batch normalisation and ReLU, and max-pooling after the second), followed by global average pooling. Its shape branch is one dense layer of 64 units. The two outputs are joined and passed through dropout (0.3) and two dense layers to four classes. It is trained with Adam (learning rate $10^{-3}$, weight decay $10^{-4}$, batch size 128) for up to 80 epochs, stopping after 10 epochs without improvement on validation loss.
+
+\subsubsection{Training and held-out evaluation}
+Splitting at random would leak information, because windows from the same flow, device and run are highly correlated. Whole groups are therefore held out: one run $\times$ one device for measured data, and one scenario for synthetic data. The CNN's early-stopping set is carved from the training groups, never from the test groups.
+
+\subsubsection{Confidence, abstention and fallback}
+A window is abstained on when the top class has a probability below 0.5 or a feature is not finite. The flow then stays in its device's default slice and is retried with more packets. After three abstentions it is placed in the \emph{general} (best-effort) slice, so uncertainty never earns a flow protection it may not deserve. The confidence values are not calibrated probabilities, so 0.5 acts as a conservative gate.
+
+\subsubsection{Operation in the loop}
+SliceNet can classify only the flows of a device that runs several services, or every flow on the network with no address rules at all. In the second mode every new flow starts in \emph{general}. A flow is first decided after one second and at least five packets, using features scaled to a 5-second window. Every five seconds the decision is checked again with full-window features; if a different class is predicted with confidence of at least 0.8 on two consecutive checks, the flow is moved. Once a flow is moved, its measured load counts toward the demand of its new slice, so classification and allocation stay consistent.

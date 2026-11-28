@@ -1,0 +1,15 @@
+% Figure source: fig:5g (TikZ/PGFPlots; data paths are relative to the paper root)
+\begin{tikzpicture}[scale=0.85, every node/.style={transform shape}]
+  \node[blk, text width=19mm] (ue) at (0,0) {4 UEs\\ (UERANSIM)};
+  \node[blk, text width=19mm] (gnb) at (3.5,0) {gNB\\ (UERANSIM)};
+  \node[blkacc, text width=24mm] (cs) at (7.2,0) {cell-site router\\ uplink HTB (N3)};
+  \node[blk, text width=30mm] (core) at (11.9,0) {Open5GS core + UPF\\ downlink HTB (tunnel i/f)};
+  \node[blk, text width=17mm] (dn) at (16.3,0) {edge data\\ network (N6)};
+  \node[blk, text width=22mm] (dnc) at (11.9,-2.6) {core-cloud\\ service};
+  \draw[arr] (ue) -- node[above,lbl]{simulated} node[below,lbl]{radio} (gnb);
+  \draw[arr] (gnb) -- (cs);
+  \draw[arr] (cs) -- node[above,lbl]{GTP-U} (core);
+  \draw[arr] (core) -- (dn);
+  \draw ($(core.south)+(-0.7,0)$) -- node[left,lbl]{fiber, 20\,ms} ($(dnc.north)+(-0.7,0)$);
+  \draw[dashed, draw=soft] ($(core.south)+(0.7,0)$) -- node[right,lbl]{backup: 50\,Mb/s, 40\,ms} ($(dnc.north)+(0.7,0)$);
+\end{tikzpicture}

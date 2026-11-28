@@ -1,0 +1,13 @@
+% Figure source: fig:forest (TikZ/PGFPlots; data paths are relative to the paper root)
+\begin{tikzpicture}
+\begin{axis}[cars, width=0.5\linewidth, height=7.6cm, xmin=-0.05, xmax=0.38, scaled x ticks=false, xtick={-0.05,0,0.05,0.1,0.15,0.2,0.25,0.3,0.35}, xticklabel style={/pgf/number format/fixed},
+  ymin=0.3, ymax=16.7, ytick={1,...,16},
+  yticklabels={V4: Full vs SliceNet (5G), V3: SliceNet vs Rules (5G), V2: Full vs No slicing{,} worst (5G), V1: Rules vs No slicing{,} health. (5G), C10: SliceNet vs address rules, C9: online learning vs no-learning, C8: safe residual RL vs QoS-adaptive, C7: residual RL vs QoS-adaptive, C6b: prediction vs reaction{,} overall, C6a: prediction vs reaction{,} transient, C5: reaction vs QoS-aware{,} transient, C4: context where demand fits, C3b: context after a change, C3a: context{,} healthcare, C2: QoS-adaptive vs DCH{,} worst, C1: QoS-adaptive vs DCH{,} healthcare},
+  yticklabel style={font=\scriptsize}, xlabel={Mean paired difference in SLA share (95\% CI)},
+  xmajorgrids, ymajorgrids=false, axis lines=left]
+  \addplot[only marks, mark=*, mark size=1.6pt, draw=ink, fill=accent,
+    error bars/.cd, x dir=both, x explicit, error bar style={draw=ink}]
+    table[x=mean, y=y, x error plus=ep, x error minus=em, col sep=comma]{data/forest.csv};
+  \draw[draw=accent, dashed] (axis cs:0,0.3) -- (axis cs:0,16.7);
+\end{axis}
+\end{tikzpicture}

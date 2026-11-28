@@ -1,0 +1,44 @@
+\section{Introduction}
+\label{sec:intro}
+
+\subsection{Background}
+
+\IEEEPARstart{A}{bout} a third of the world's population was still offline in 2023, and Internet use in rural areas remains far behind urban areas \cite{itu2023}. Where rural networks exist, they are usually built from a small number of shared links. A village may be served by one access link that carries all local traffic to an edge site, and by one long backhaul that connects the edge site to the operator's core. Surveys of rural connectivity identify the cost of backhaul as a main barrier to better service \cite{yaacoub2020}, and feasibility studies of rural 5G reach a similar conclusion: the network can be built, but capacity and redundancy are limited by cost \cite{chiaraviglio2017}.
+
+Private 5G networks are an attractive way to serve such areas, because one network can carry very different services: telemedicine at a health post, live lessons at a school, sensors and drones on farms, and ordinary Internet access \cite{andrews2014}. The thin infrastructure, however, makes it hard to serve all of them well at the same time. This paper focuses on three problems that follow from this setting.
+
+\subsection{Problem 1: Network Continuity and Availability}
+
+A rural backhaul is often a single point of failure. If the fiber to the core is cut, or a long link slowly degrades until it fails, every service whose server sits behind that link stops, even if the local access link is healthy. Rural sites are also hard to reach, so waiting for a technician can mean long outages. Where a standby path exists, traffic should move to it automatically. But moving traffic is not the same as restoring service: a path change can fail, or the fault can lie somewhere the standby path cannot bypass. A rural network therefore needs recovery that is autonomous, that confirms service has actually returned, and that reports faults it cannot repair instead of hiding them.
+
+\subsection{Problem 2: Heterogeneous QoS Requirements}
+
+The services sharing a rural link do not need the same things. Healthcare traffic, such as telemedicine video, ECG streams and emergency voice, needs low delay and very low loss. Education traffic, such as live classes and downloads, needs sustained bandwidth. Agriculture mixes tiny sensor messages that tolerate delay with large drone video uploads. General Internet traffic is mostly elastic TCP that adapts to the capacity it gets. Some of these services also matter more than others at certain moments. If all traffic shares one queue, or if capacity is split into fixed equal or proportional shares, the strictest services fail first. A fixed share is either too small during a burst or wasted when the service is idle.
+
+\subsection{Problem 3: Changing Demand and Context}
+
+Demand on a rural link changes with the situation. During school hours education demand rises. In harvest season agriculture demand rises. In a flood or a medical emergency, healthcare demand jumps and becomes more important than everything else. A static configuration tuned for a normal day can fail badly in an emergency. On the other hand, reacting to context without measuring what the network is actually doing can also lead to poor decisions. The network needs a way to bring operating context and measured demand into its resource decisions, and to do so safely when capacity is too small for everyone.
+
+\subsection{Research Motivation and Proposed Direction}
+
+The three problems are linked. Allocation (Problems 2 and 3) only helps if the network knows which service each flow belongs to, and only matters if the allocation actually reaches the queues. Recovery (Problem 1) changes the capacity that is available, so the allocator must know about it. Solving each problem with a separate mechanism risks contradictory decisions: for example, a recovery action that moves traffic to a smaller standby link while the allocator still plans for the full primary capacity. An integrated framework is therefore needed.
+
+Network slicing provides a natural foundation. A slice is a logical network with its own resources and rules, and 5G identifies slices so that each device session can be mapped to one \cite{foukas2017,afolabi2018,3gpp23501}. Slicing gives the network a way to separate services and treat them differently. It does not, by itself, decide how much capacity each slice should receive at a given moment, check that the decision took effect, or react when a link fails \cite{foukas2017,ordonez2017}. This paper studies how to add those missing functions on top of slicing for a rural setting, and tests, rather than assumes, whether each function helps.
+
+We present CARS-SF (Context-Aware Rural Service Slicing Framework), a closed-loop framework that combines service identification, context-aware and QoS-targeted allocation, verified enforcement, monitoring and self-healing. CARS-SF acts on transport and user-plane queues. It does not schedule radio resources.
+
+\subsection{Research Objectives and Deliverables}
+
+The work delivers the following. Each item is implemented and evaluated in this paper.
+
+\begin{enumerate}
+  \item \textbf{A context-aware service management framework} that maps four rural service classes to slices and turns operating context (normal day, school hours, harvest, disaster, medical emergency and failure states) into declared priorities and degradation policies.
+  \item \textbf{A service identification mechanism} (SliceNet) that classifies flows from their traffic shape, without using labels, ports or other shortcut fields, and abstains when it is uncertain.
+  \item \textbf{A dataset and feature-engineering approach} that represents the four service classes across scenarios, with synthetic and measured records kept in one versioned, validated schema.
+  \item \textbf{A QoS-aware bandwidth allocation mechanism} that plans each direction of the link separately, adds burst headroom, and degrades services in a declared order with an anti-starvation guard when capacity runs out.
+  \item \textbf{A closed-loop monitoring and enforcement mechanism} that applies only plans passing a safety check, confirms every applied rate by reading it back, and measures per-service SLA satisfaction.
+  \item \textbf{A failure detection and self-healing mechanism} that switches to a standby backhaul without forming loops, confirms recovery with probes, and escalates faults it cannot repair.
+  \item \textbf{A predeclared experimental evaluation} on an emulated rural network and on a 5G core testbed, which reports where each mechanism helps, where it helps only in some conditions, and where it gives no measurable gain, including optional learning-based control.
+\end{enumerate}
+
+The rest of the paper is organised as follows. Section~\ref{sec:related} reviews related work and identifies the research gaps. Section~\ref{sec:method} explains why slicing is the foundation of CARS-SF and how the framework works. Section~\ref{sec:eval} evaluates whether CARS-SF addresses the three problems. Section~\ref{sec:conclusion} concludes.

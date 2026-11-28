@@ -1,0 +1,82 @@
+\subsection{Monitoring, Verification and Self-Healing}
+\label{sec:monitor}
+
+\subsubsection{QoS monitoring}
+QoS is measured at two time scales. \emph{Per tick}, the telemetry reports for each slice and direction the interval loss (queue drops divided by packets sent plus dropped), the queueing delay and the delivered rate, and probes give a delay estimate (round-trip time divided by two). These values drive the headroom loop, the replanning triggers and the learning reward. \emph{Per flow window}, every 5-second window measured from matched captures (Section~\ref{sec:features}) is checked against the SLA of its own application. For window $i$,
+\begin{equation}
+  z_{i} = \mathbb{1}\!\left[\, L_i \le L^{\max}_{a(i)},\; J_i \le J^{\max}_{a(i)},\; P_i \le P^{\max}_{a(i)} \,\right],
+  \label{eq:sla}
+\end{equation}
+where $L_i$, $J_i$ and $P_i$ are the window's one-way delay, jitter and loss, and $a(i)$ is the application that produced the flow. A window passes only if all three limits hold. The \emph{SLA share} of slice $s$ in a run is
+\begin{equation}
+  \bar{z}_s = \frac{1}{N_s} \sum_{i \in \mathcal{W}_s} z_i,
+  \label{eq:share}
+\end{equation}
+where $\mathcal{W}_s$ is the set of the slice's windows and $N_s$ their number. Two run-level summaries follow: the \emph{mean class SLA}, $\frac{1}{4}\sum_s \bar{z}_s$, and the \emph{worst class SLA}, $\min_s \bar{z}_s$. A class is said to meet its SLA when $\bar{z}_s \ge 0.95$. In the 5G study, healthcare's delay limit is tightened from 50 to 40\,ms in the disaster and medical-emergency scenarios, and the monitor refuses any scenario setting that would loosen a limit.
+
+\subsubsection{Persistent violations}
+In the 5G loop, the monitor labels each slice every tick as healthy, transiently violating, or persistently violating (after three consecutive breach ticks; cleared after three clean ticks). A tick with no probe answer counts as a breach. This last rule matters: a dead path has an empty queue and zero loss, so without the probe check it would look healthy.
+
+\subsubsection{Failure detection}
+Reactive detection uses a link-state watcher that polls every 50\,ms, plus per-tick checks for core unreachability, queue drops, link saturation and latency spikes. Predictive detection fits a straight line to each service's recent probe delays (six ticks). It predicts a backhaul degradation when every core-bound service's delay rises by at least 2\,ms per tick and is forecast to cross the strictest core-bound limit within five ticks, while edge-bound services stay flat. Before blaming the backhaul, the detector checks whether the rise is explained by sustained local congestion (a standing queue on core-bound slices, high utilisation or a large backlog at the rural link).
+
+\subsubsection{Recovery}
+Fig.~\ref{fig:healing} shows the recovery states. On a fiber cut, or a predicted degradation, the recovery mechanism first isolates the primary backhaul, then enables the standby, then clears learned addresses so the switches relearn the path. Isolating first means the two backhauls are never up together, which keeps the network loop-free without a spanning-tree protocol. Link events caused by the mechanism's own actions within one second are ignored, so it does not react to itself.
+
+\begin{figure*}[!t]
+\centering
+\input{figures/healing}
+\caption{Self-healing states. A path change counts as a recovery only after probe verification. \textsc{degraded} (core switch lost) is always escalated, because no alternate path can reach the core-cloud services.}
+\label{fig:healing}
+\end{figure*}
+
+\subsubsection{Initiating versus confirming recovery}
+Switching paths is an \emph{action}; restored service is an \emph{outcome}. After every backup activation or fail-back, the mechanism waits for every core-bound service to answer its probe on two consecutive ticks. Only then does it record the recovery as verified, together with the time from the fault to restored service. If this has not happened within five ticks, it records the recovery as unverified and raises an escalation.
+
+\subsubsection{Faults that cannot be repaired}
+If the core is still unreachable two ticks after moving to the backup, the fault lies beyond the backhaul, at the core switch. The mechanism enters the \textsc{degraded} state, records a diagnosis of core-switch failure and escalates it for physical repair. The allocator then keeps core-bound slices at their floor and lets edge-served slices use the freed capacity. This is failure detection and reporting, not recovery, and the evaluation reports it as such.
+
+\subsubsection{Fail-back and other actions}
+The mechanism returns to the primary only after five ticks on the backup, when the far end of the primary is up and its quality check passes (delay at most 1.5 times nominal and loss below 0.5\%). It disables the backup before re-enabling the primary, again to avoid loops. In emulation the quality check reads the link's configured impairment; it stands in for a real BFD or Y.1731 measurement \cite{rfc5880,y1731}. Without a backhaul fault, the mechanism can also apply short-lived priority multipliers (doubling a slice's priority after a latency spike, halving general's on link saturation), passed to the allocator for six ticks. Load balancing over the primary and the backup at the same time is not supported; the backup is strictly a standby path.
+
+\subsection{Reinforcement Learning as an Optional Layer}
+\label{sec:rl}
+
+The primary control mechanism of CARS-SF is the rule-based QoS-aware allocator. Learning-based control was investigated as an optional layer on top of it, to test whether learned decisions could improve on the rules (gap G4). A learned policy never writes rates directly and never bypasses the allocator or the safety gate (Fig.~\ref{fig:rl}).
+
+\begin{figure*}[!t]
+\centering
+\input{figures/rl}
+\caption{How the optional learned policies connect to the rule-based controller. Both generations act through the allocator and pass the same safety gate. With $a = 0$ the residual policy reproduces the rule-based plan exactly.}
+\label{fig:rl}
+\end{figure*}
+
+\subsubsection{First generation: priority multipliers}
+The first policies rescale the context's priority weights. The state has 21 values: a one-hot context code (8), demand per slice divided by capacity (4), queue backlog per slice (4, capped), current allocation per slice divided by capacity (4), and an on-backup flag (1). The action is four values $a_s \in [-1, 1]$, mapped to multipliers $10^{a_s}$, so the effective priority becomes $w_s \cdot 10^{a_s}$. CEM \cite{deboer2005} searches per-context multipliers (30 iterations, 16 samples per context), and a context keeps the rule-based priorities if CEM does not beat them on validation episodes. PPO \cite{schulman2017,raffin2021} learns a state-dependent policy (200{,}000 steps, three seeds). Both are trained in a sequential simulator with queue backlog carried between steps, correlated demand, random context switches, random backhaul outages, and the same allocator code as the live loop.
+
+\subsubsection{Second generation: residual correction}
+Live tests showed that priority multipliers barely changed the allocation, because HTB borrowing already redistributes idle capacity. The second generation therefore corrects rates directly, following residual policy learning \cite{silver2018}. Its state has 25 values: the context code and, for each slice, its demand and allocation in its main direction (divided by $C$), its loss divided by its SLA loss target (clipped at 5), and its queueing delay divided by its SLA delay (clipped at 2), plus the on-backup flag. The action $a_s \in [-1,1]$ scales each slice's rate in its main direction:
+\begin{equation}
+  \tilde{x}_s = \max\!\left(p_s,\; x_s \,(1 + 0.3\, a_s)\right).
+  \label{eq:residual}
+\end{equation}
+Each direction is then renormalised to $C$: any shortfall is taken from slices that did not ask for more, above their protected minimum, and freed capacity goes to slices that asked for more. Floors, protected minimums and Eq.~\eqref{eq:cap} therefore always hold, and $a = 0$ gives the rule-based plan. Bounding the correction by the protected minimum $p_s$, rather than the plain floor, was a fix found during development: without it the policy learned to starve best-effort TCP, whose cost its simulator under-estimated, and that slice's live SLA share fell to 0.04.
+
+The residual policy is trained with PPO in a direction-aware simulator. Each 5-second step is split into fifty 100\,ms sub-steps with random burst factors, HTB-style borrowing, CoDel-like dropping and TCP back-off. The burst and borrowing parameters were fitted by least squares to the mean loss of 720 live ticks, with a per-run error of about 2 percentage points. Training uses 300{,}000 steps on three seeds (discount factor 0.9) on four contexts, with the medical emergency held out.
+
+\subsubsection{Reward}
+One reward function is used in simulation and on the live network:
+\begin{equation}
+  \begin{split}
+  r ={}& 100 \sum_s \tilde{w}_s \min\!\left(1, \tfrac{\delta_s}{q_s}\right)
+      - 10\, n_{\text{SLA}} - 0.5\, \bar{\ell} \\
+     & - 20\, n_{\text{starve}}
+      - 5\, \frac{\sum_s |x_s - x'_s|}{C}
+      - 5\, u_{\text{idle}},
+  \end{split}
+  \label{eq:reward}
+\end{equation}
+where $\tilde{w}_s$ are the normalised context weights, $\delta_s$ the delivered rate, $n_{\text{SLA}}$ the number of slices violating their delay (or loss) target, $\bar{\ell}$ the mean loss in percent, $n_{\text{starve}}$ the number of slices receiving less than 10\% of a demand of at least 0.5\,Mb/s, $x'_s$ the previous allocation, and $u_{\text{idle}}$ the idle share of capacity, counted only while some slice is unsatisfied. The reward pays for delivered demand weighted by importance and charges for SLA violations, loss, starvation, churn and waste.
+
+\subsubsection{Learning from verified outcomes}
+Each decision is logged with its state, action and the mean reward of the interval it governed. Decisions whose enforcement was not verified are logged but excluded from learning. Two online variants learn from these live records with CEM: one for priority multipliers, and one for the residual action, starting from $a=0$ and keeping its learned state between runs. A control variant explores in the same way but never updates. On the 5G testbed, a \emph{closed-loop} policy combines the residual PPO policy with an online CEM offset and acts only on a persistent violation. A semantic state representation was also tested in a predeclared comparison and rejected (an improvement of 0.08 points against a required 0.25, $p = 1.0$).

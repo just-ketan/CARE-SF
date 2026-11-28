@@ -1,0 +1,22 @@
+% Figure source: fig:problems -- from problems to design principles
+\begin{tikzpicture}[scale=0.9, every node/.style={transform shape}]
+  \tikzset{p/.style={blk, text width=33mm, minimum height=11mm}, g/.style={blk, text width=36mm, minimum height=11mm}, m/.style={blk, text width=46mm, minimum height=11mm}}
+  \node[font=\footnotesize\bfseries] at (0,1.1) {Problem};
+  \node[font=\footnotesize\bfseries] at (4.6,1.1) {Gap};
+  \node[font=\footnotesize\bfseries] at (10.1,1.1) {CARS-SF mechanism (built on slicing)};
+  \node[font=\footnotesize\bfseries] at (15.6,1.1) {Evaluated in};
+  \node[p] (p1) at (0,0) {P1: continuity under backhaul failure};
+  \node[p] (p2) at (0,-1.6) {P2: heterogeneous QoS on a shared link};
+  \node[p] (p3) at (0,-3.2) {P3: changing demand and context};
+  \node[g] (g1) at (4.6,0) {G1: verified recovery};
+  \node[g] (g2) at (4.6,-1.6) {G2: differentiation under overload, verified actuation};
+  \node[g] (g3) at (4.6,-3.2) {G3: when context and prediction help};
+  \node[m, blkacc] (m1) at (10.1,0) {Loop-free failover, probe-verified recovery, escalation};
+  \node[m] (m2) at (10.1,-1.6) {Service identification + per-direction QoS-aware allocation + safety gate + read-back};
+  \node[m] (m3) at (10.1,-3.2) {Context as declared priorities and degradation policy; demand estimation};
+  \node[blk, text width=18mm] (e1) at (15.6,0) {Sec.~IV-E};
+  \node[blk, text width=18mm] (e2) at (15.6,-1.6) {Sec.~IV-B, IV-C};
+  \node[blk, text width=18mm] (e3) at (15.6,-3.2) {Sec.~IV-D};
+  \foreach \i in {1,2,3}{ \draw[arr] (p\i) -- (g\i); \draw[arr] (g\i) -- (m\i); \draw[arr] (m\i) -- (e\i); }
+  \node[blkopt, text width=128mm] (int) at (7.8,-4.75) {G4/G5: one closed loop with gated, optional learning; integrated evaluation (Sec.~IV-F, IV-G)};
+\end{tikzpicture}

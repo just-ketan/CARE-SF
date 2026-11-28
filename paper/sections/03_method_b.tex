@@ -1,0 +1,151 @@
+\subsection{Context-Aware Resource Management}
+\label{sec:context}
+
+\subsubsection{Representing context}
+A context is a label for the current operating situation. The context engine derives it from four inputs: a clock (school hours), a season calendar (harvest), alerts (disasters and medical emergencies) and an optional operator override. Each context carries three properties from its scenario definition (Table~\ref{tab:scenarios}): a priority vector $\mathbf{w}$ over the four slices, a design demand vector (the expected offered load), and a degradation policy. Context is configured knowledge about the situation. It is not a radio measurement, and it is never given to the classifier.
+
+\subsubsection{Estimating demand}
+The demand estimator measures each slice's offered load in each direction once per second, from the per-slice counters at the bottleneck (bytes sent plus bytes dropped). This captures demand even when a slice is being throttled. TCP slices are a special case: a throttled TCP flow slows down, so its measured load understates what it would use. For TCP slices the estimator therefore probes upward when the slice is saturated. Before enough measurements exist, the design demand of the context is used as a prior. Two predictive variants were also built: a Holt trend forecast \cite{holt2004}, and an extrapolation of demand ramps and rising queues that also pre-provisions clock-driven context changes (never alerts, which cannot be known in advance).
+
+\subsubsection{How context reaches decisions}
+Context influences the allocation in only three ways: (i) the priority order used when a direction is overloaded, (ii) the degradation policy (priority or proportional), and (iii) the design-demand prior, which also anchors the anti-starvation guard of TCP slices (Section~\ref{sec:alloc}). Once every slice's target fits, leftover capacity is shared by measured demand, not by context. A context change that does not affect feasibility therefore causes no reconfiguration. This design keeps context from overriding measurements when there is no conflict to resolve.
+
+\subsubsection{The earlier demand--context heuristic}
+Before the QoS-aware allocator, CARS-SF used a simpler demand- and context-aware heuristic, called DCH in this paper. It serves as an important baseline, so we describe it here. Let $\mathcal{S} = \{\text{H}, \text{E}, \text{A}, \text{G}\}$ be the slices, $C$ the link capacity, $q_s$ the demand of slice $s$ (both directions combined), $m_s$ its configured floor and $w_s$ its context weight. DCH first gives each slice a guaranteed amount
+\begin{equation}
+  \gamma_s = \min\!\left(m_s,\; q_s,\; C/|\mathcal{S}|\right),
+  \label{eq:guar}
+\end{equation}
+that is, its floor, but never more than it asks for or more than a quarter of the link. The remainder $R = C - \sum_s \gamma_s$ is shared by weighted water-filling: each slice first receives $\min\!\left(\frac{w_s}{\sum_k w_k}R,\; q_s - \gamma_s\right)$, its priority share capped at its remaining demand, and capacity left by satisfied slices is repeatedly shared among the others in proportion to their weights until all are satisfied or less than 0.01\,Mb/s remains. DCH plans one combined demand per slice and has no notion of bursts or overload regimes. The QoS-aware allocator was designed to fix these limits.
+
+\subsubsection{Replanning triggers}
+The controller replans every five seconds, on a context change and on a change in self-healing state. Two variants react faster. The \emph{reactive} variant also replans on the next second when a slice breaches its loss target or its queueing delay exceeds half of its delay budget, with a two-second hold-off. Slices already marked as degraded are ignored by this trigger, because replanning cannot help them, and TCP slices are ignored by the queue-delay test, because TCP fills its own queue by design. The \emph{adaptive} variant adds the predictive extrapolation described above.
+
+\subsection{QoS-Aware Slicing and Resource Allocation}
+\label{sec:alloc}
+
+\subsubsection{Capacity constraint}
+Let $d \in \{\text{up}, \text{down}\}$ be a link direction with capacity $C_d$ (100\,Mb/s each way in the main setup), $q_{s,d}$ the demand of slice $s$ in direction $d$, and $x_{s,d}$ the rate granted. Every allocation must satisfy
+\begin{equation}
+  \sum_{s \in \mathcal{S}} x_{s,d} \le C_d \qquad \text{for each direction } d.
+  \label{eq:cap}
+\end{equation}
+In words, the rates given to all slices in one direction cannot add up to more than that direction can carry.
+
+\subsubsection{Floors, targets and guards}
+The QoS-aware allocator plans one direction at a time. For a slice $s$ (the index $d$ is dropped for readability) it defines
+\begin{align}
+  f_s &= \begin{cases} \min(m_s, C/|\mathcal{S}|) & \text{if } q_s \ge 0.5\ \text{Mb/s} \\ 0.5\ \text{Mb/s} & \text{otherwise} \end{cases} \label{eq:floor}\\
+  b_s &= \max(f_s,\; q_s) \label{eq:base}\\
+  \tau_s &= \max(b_s,\; h_s\, q_s), \qquad h_s \in [1.1,\, 1.6] \label{eq:target}\\
+  g_s &= \max\!\left(f_s,\; 0.2 \cdot \max(q_s, \bar{q}_s)\right). \label{eq:guard}
+\end{align}
+Equation~\eqref{eq:floor} is the floor. A slice that barely uses this direction, such as the acknowledgements of a download, gets a small reverse floor of 0.5\,Mb/s. Equation~\eqref{eq:base} is the base need: measured demand, but at least the floor. Equation~\eqref{eq:target} adds burst headroom $h_s$. Video sends bursts above its mean rate, so a slice given exactly its mean rate will queue and drop packets during bursts. Equation~\eqref{eq:guard} is the anti-starvation guard: under overload every slice keeps at least 20\% of its demand. For TCP slices $\bar{q}_s$ is the context's design demand, so the guard does not shrink when a starved TCP flow slows down.
+
+\subsubsection{Feasibility regimes}
+The allocator then classifies the direction into one of three regimes:
+\begin{equation}
+  \text{regime} = \begin{cases}
+    \textsc{sla-feasible} & \text{if } \sum_s \tau_s \le C,\\
+    \textsc{mean-feasible} & \text{if } \sum_s b_s \le C < \sum_s \tau_s,\\
+    \textsc{overload} & \text{if } \sum_s b_s > C.
+  \end{cases}
+  \label{eq:regime}
+\end{equation}
+In plain terms: every slice can have its demand plus burst room; or every slice can have its mean demand but not all its burst room; or not even the mean demands fit.
+
+\begin{itemize}
+  \item \textsc{sla-feasible}: every slice gets its target, $x_s = \tau_s$.
+  \item \textsc{mean-feasible}: every slice gets $x_s = b_s$, and the spare capacity is used for headroom. Under the \emph{priority} policy, slices currently failing their SLA are served first, then the rest in descending priority, each up to $\tau_s$. Under the \emph{proportional} policy, every slice receives the same fraction of its missing headroom,
+  \begin{equation}
+    \phi = \min\!\left(1,\; \frac{B}{\sum_s (\tau_s - x_s)}\right),
+    \label{eq:prop}
+  \end{equation}
+  where $B$ is the capacity available to share.
+  \item \textsc{overload}: every slice first receives its guard, $x_s = g_s$. If even the guards do not fit, they are scaled down above the floors, $x_s = f_s + (g_s - f_s)\,\frac{C - \sum_k f_k}{\sum_k (g_k - f_k)}$. The remaining capacity goes in descending order of $w_s$ up to $\tau_s$ (priority policy), or as an equal fraction of each slice's shortfall to $b_s$ (proportional policy). Every slice left below its demand is recorded as \emph{degraded}.
+\end{itemize}
+
+Any capacity still left is shared among the slices that use this direction in proportion to their demand. Finally, the allocator records each slice's \emph{protected minimum},
+\begin{equation}
+  p_s = \min(x_s,\; g_s),
+  \label{eq:protected}
+\end{equation}
+which no later stage may cut into, and an audit of the decision: regime, policy, what each slice was owed, what it was granted and which slices were degraded. Degradation is therefore explicit and traceable rather than an accident of queueing.
+
+\subsubsection{Loss-driven headroom}
+Between decisions, headroom adapts to measured loss. If a slice's mean loss over the last interval exceeds its SLA loss target $\ell_s$,
+\begin{equation}
+  h_s \leftarrow \min(1.6,\; 1.15\, h_s),
+  \label{eq:hup}
+\end{equation}
+and the slice is marked \emph{at risk}. After three consecutive intervals with loss below $0.25\,\ell_s$, $h_s \leftarrow \max(1.1,\; 0.97\, h_s)$. Headroom grows quickly when there is a problem and shrinks slowly afterwards.
+
+\subsubsection{Recovery constraints}
+When traffic runs on the standby backhaul, slices served from the core cloud are scaled so that together they use at most 95\% of the standby capacity, and their queue ceilings are set to their allocation so they cannot borrow beyond what the smaller link carries. If the core becomes unreachable, core-bound slices keep only their floor and edge-served slices may use the freed capacity.
+
+\subsubsection{Safety gate}
+Before a plan is applied, it is checked in each direction:
+\begin{equation}
+  \begin{gathered}
+  x_{s,d} \ge 0 \text{ and finite}, \qquad \textstyle\sum_s x_{s,d} \le C_d + \epsilon,\\
+  x_{s,d} \ge p_{s,d} - \epsilon,
+  \end{gathered}
+  \label{eq:safety}
+\end{equation}
+with a rounding tolerance $\epsilon = 0.05$\,Mb/s. A plan that fails any check is never applied; the last good allocation stays in force and the violation is recorded. Plans produced by a learned policy face two further rules. They may not take capacity from a slice that is at risk or degraded (in the 5G loop, unless every slice that gains has a higher priority), and they may move at most 20\% of a direction's capacity away from the rule-based plan.
+
+\subsubsection{Enforcement and verification}
+Fig.~\ref{fig:htb} shows the queue structure installed on each end of the bottleneck: an HTB root with one class per slice, each with an fq\_codel leaf \cite{devera2002htb,rfc8290}. A class's \emph{rate} is its allocation $x_{s,d}$. Its \emph{ceiling} is the link capacity in the default work-conserving mode, so a slice can borrow capacity others leave idle; in strict mode the ceiling equals the allocation. fq\_codel gives each flow its own sub-queue and drops packets when the standing queue delay stays above a target \cite{nichols2012}. The target is set from the slice's delay budget: about 30\% of the SLA delay left after propagation, capped at 25\,ms, with an interval of ten times the target (Table~\ref{tab:classes}). General traffic keeps the default 5/100\,ms, because short queues suit best-effort traffic. The default target would otherwise trim video bursts that a slice's own delay budget could absorb.
+
+\begin{figure}[!t]
+\centering
+\resizebox{\linewidth}{!}{\input{figures/htb}}
+\caption{Queue structure on each direction of the bottleneck. Each slice class has rate $x_{s,d}$ and ceiling $C$ (or $x_{s,d}$ in strict mode), and an fq\_codel leaf with the CoDel target/interval shown (QoS-targeted allocators; other allocators use the defaults).}
+\label{fig:htb}
+\end{figure}
+
+A new plan is written only if some slice's rate changes by at least 1\,Mb/s, which avoids constant small reconfigurations. After writing, the enforcer reads the class rates back from the kernel. A mismatch or a failed command marks the decision as unverified: the last good allocation is kept and the failure is counted. This separates the \emph{requested} allocation from the \emph{applied} one, and only the applied allocation is treated as having happened.
+
+\subsection{Closed-Loop Operation}
+\label{sec:loop}
+
+The mechanisms above run as one closed loop with a one-second tick. Fig.~\ref{fig:closedloop} shows the cycle, and Algorithm~\ref{alg:tick} gives the order of operations. The steps run at three different rates:
+
+\begin{itemize}
+  \item \textbf{Every tick (continuous):} observe the network (counters, probes, link state, captures); identify new flows; measure per-slice loss and queueing delay; check for failures; update the demand estimate (skipped if telemetry is unhealthy).
+  \item \textbf{Every five ticks, or when triggered:} interpret the context and demand per direction, compute a plan, check it, apply it and verify it. Triggers are a context change, a change in self-healing state, and, in the reactive variants, an SLA risk.
+  \item \textbf{On a failure:} isolate the failed path, enable the standby path, verify recovery, and pass the new capacity to the next plan as a constraint.
+\end{itemize}
+
+\begin{figure*}[!t]
+\centering
+\input{figures/closedloop}
+\caption{The CARS-SF operating cycle. Steps 1--8 form the allocation loop; steps 9--11 (orange) form the recovery loop, whose result feeds the next allocation as a capacity constraint. Each step is implemented and exercised in the evaluation.}
+\label{fig:closedloop}
+\end{figure*}
+
+\begin{algorithm*}[!t]
+\caption{One CARS-SF control tick (1\,s)}
+\label{alg:tick}
+\small
+\begin{algorithmic}[1]
+\State update the operating context; if it changed, the traffic demand of the new context applies
+\State read telemetry: counters, per-slice queue statistics, probes, link events, health flags
+\State record per-slice SLA checks
+\State run reactive and predictive failure detection; apply self-healing actions; verify any pending recovery \Comment{gives constraints $K$}
+\State credit the measured interval's reward to the decision that was in force
+\State update the demand estimate (skip if telemetry is unhealthy)
+\If{context changed \textbf{or} healing state changed \textbf{or} SLA risk \textbf{or} 5 ticks since the last plan}
+  \State $\mathbf{q} \gets$ per-direction demand; $\mathbf{w} \gets$ context priorities (times any learned multiplier)
+  \State $\mathbf{x} \gets$ QoS-aware plan from $(\mathbf{q},\mathbf{w},K)$; optionally apply a learned residual correction
+  \If{$\mathbf{x}$ passes the safety gate \textbf{and} some slice changes by $\geq 1$\,Mb/s}
+     \State write the HTB rates in both directions; read them back from the kernel
+     \If{read-back mismatches or a command failed} keep the last good allocation; mark the decision unverified \EndIf
+  \EndIf
+  \State log the decision (state, action) for later reward
+\EndIf
+\State classify new flows and steer them to their slices (when classification is enabled)
+\end{algorithmic}
+\end{algorithm*}
+
+Two details matter for correctness. First, the measurements taken at a tick describe the interval that just ended, so they are credited to the decision that was in force during that interval, before the controller decides again. Second, the loop never acts on an assumption: a plan counts only after read-back, and a recovery counts only after probes confirm it. In the 5G loop, a monitor additionally labels each slice as healthy, transiently violating or persistently violating, and only a persistent violation (Section~\ref{sec:monitor}) may trigger the optional learned correction.

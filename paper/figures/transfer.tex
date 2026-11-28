@@ -1,0 +1,13 @@
+% Figure source: fig:transfer (TikZ/PGFPlots; data paths are relative to the paper root)
+\begin{tikzpicture}
+\begin{axis}[cars, width=0.82\linewidth, height=5cm,
+  xlabel={Share of measured training groups added to synthetic data},
+  ylabel={Macro F1 (held-out measured)},
+  xmin=-0.03, xmax=0.53, ymin=0, ymax=1.12,
+  xtick={0,0.1,0.25,0.5}, xticklabels={0, 0.10, 0.25, 0.50},
+  nodes near coords, nodes near coords style={font=\scriptsize, anchor=north west, xshift=1pt}]
+  \addplot[mark=*, draw=ink, mark options={fill=accent, draw=ink}] table[x=mininet_fraction, y=f1_macro, col sep=comma]{data/transfer.csv};
+  \addplot[dashed, draw=soft, nodes near coords={}] coordinates {(-0.03,0.934) (0.53,0.934)};
+  \node[font=\scriptsize, anchor=south west] at (axis cs:0.01,0.95) {measured-only model: 0.934};
+\end{axis}
+\end{tikzpicture}

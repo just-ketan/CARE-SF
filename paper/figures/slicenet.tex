@@ -1,0 +1,18 @@
+% Figure source: fig:slicenet (TikZ/PGFPlots; data paths are relative to the paper root)
+\begin{tikzpicture}[node distance=5mm and 6mm]
+  \node[blk, text width=22mm] (cap) {Live capture\\ (new packets\\ since last tick)};
+  \node[blk, text width=22mm, right=of cap] (feat) {Shape features\\ after $\geq$1\,s and\\ $\geq$5 packets};
+  \node[blk, text width=20mm, right=of feat] (model) {RF or\\ 1D-CNN};
+  \node[blkacc, text width=20mm, right=of model] (conf) {Top-class\\ probability\\ $\geq 0.5$?};
+  \node[blk, text width=24mm, right=of conf] (rule) {Install per-flow\\ filter to class};
+  \node[blk, text width=26mm, below=8mm of conf] (abst) {Abstain: keep UE\\ default class, retry};
+  \node[blk, text width=24mm, right=of abst] (fall) {After 3 abstentions:\\ pin to \emph{general}};
+  \node[blk, text width=24mm, above=7mm of rule] (re) {Re-check every 5 s;\\ replace if 2 checks\\ disagree at $\geq 0.8$};
+  \draw[arr] (cap) -- (feat);
+  \draw[arr] (feat) -- (model);
+  \draw[arr] (model) -- (conf);
+  \draw[arr] (conf) -- node[above,lbl]{yes} (rule);
+  \draw[arr] (conf) -- node[right,lbl]{no} (abst);
+  \draw[arr] (abst) -- (fall);
+  \draw[arropt] (rule) -- (re);
+\end{tikzpicture}

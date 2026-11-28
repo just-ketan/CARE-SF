@@ -1,0 +1,260 @@
+\section{Experimental Evaluation}
+\label{sec:eval}
+
+The evaluation asks one central question: \emph{does CARS-SF address the three problems identified in Section~\ref{sec:intro}?} Section~\ref{sec:eval-setup} describes the environments and procedure. Sections~\ref{sec:eval-class}--\ref{sec:eval-context} address service identification, differentiation (Problem 2) and context (Problem 3). Section~\ref{sec:eval-heal} addresses continuity (Problem 1). Section~\ref{sec:eval-rl} evaluates the optional learning layer. Section~\ref{sec:eval-5g} evaluates the integrated system and judges each problem. Section~\ref{sec:eval-stats} discusses statistical evidence and threats to validity.
+
+\subsection{Experimental Environment}
+\label{sec:eval-setup}
+
+\subsubsection{Emulated rural network}
+The main environment is a rural topology emulated with Mininet \cite{lantz2010,handigol2012} (Fig.~\ref{fig:topo}, Table~\ref{tab:links}). Eight user devices (two per service class) attach to a rural switch. A 100\,Mb/s full-duplex rural link connects the rural switch to an edge switch, which hosts the edge servers. A 20\,ms fiber backhaul connects the edge to the core switch and the core-cloud server, and a standby backhaul of 50\,Mb/s and 40\,ms is down at the start of each run. Only the rural link is shaped, so it is the single point of contention and per-service performance is decided by the slicing policy rather than by side effects of other links. Propagation delay is placed on the switch ports facing each destination, so the lowest measured one-way delay equals the configured delay exactly: 8\,ms to the edge and 28\,ms to the core (48\,ms over the standby path).
+
+\begin{figure*}[!t]
+\centering
+\input{figures/topo}
+\caption{Emulated rural topology. The rural link (orange) is the only bottleneck and is shaped in both directions. The dashed standby backhaul is enabled only by the recovery mechanism.}
+\label{fig:topo}
+\end{figure*}
+
+\begin{table}[!t]
+\centering
+\caption{Link configuration of the emulated network}
+\label{tab:links}
+\footnotesize
+\begin{tabular}{lll}
+\toprule
+Link & Rate & One-way delay \\
+\midrule
+User access & not shaped & 8\,ms (toward user) \\
+Rural link & 100\,Mb/s each way & none (slicing here) \\
+Fiber backhaul & not shaped & 20\,ms \\
+Standby backhaul & 50\,Mb/s & 40\,ms; down at start \\
+Server links & not shaped & 8\,ms (toward server) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Two switch types were used. The repeatable evaluation runs without administrator privileges using Linux bridges inside isolated network namespaces. A separate set of runs uses real Open vSwitch (OVS) \cite{pfaff2015} in standalone Layer-2 mode, including runs that use OVS's own HTB-based queues instead of the kernel queues. Links, queues, traffic, measurement, faults and recovery are otherwise identical. The switches do not run a spanning-tree protocol; the recovery mechanism keeps the network loop-free.
+
+\subsubsection{5G core testbed}
+The second environment (Fig.~\ref{fig:5g}) runs a real 5G core and a simulated radio. Open5GS 2.7.2 provides all core network functions, including the UPF, and UERANSIM 3.2.6 provides one gNB and four UEs, one per service class. Each class has its own subscriber, slice identifier (S-NSSAI), data network name and address pool (Table~\ref{tab:5gslices}). CARS-SF shapes the uplink at a cell-site router on the N3 path between the gNB and the UPF, and the downlink on the UPF's tunnel interface. The rural N3 link carries 100\,Mb/s each way.
+
+\begin{figure*}[!t]
+\centering
+\input{figures/5g}
+\caption{5G core testbed. Core signalling and the GTP-U user plane are real software; the radio is simulated. CARS-SF shapes the uplink at a cell-site router on the N3 path and the downlink at the UPF. No radio resources are scheduled.}
+\label{fig:5g}
+\end{figure*}
+
+\begin{table}[!t]
+\centering
+\caption{Slice provisioning in the 5G testbed}
+\label{tab:5gslices}
+\footnotesize
+\begin{tabular}{lllll}
+\toprule
+Class & SST & SD & DNN & Address pool \\
+\midrule
+Healthcare & 2 & 000001 & health & 10.60.0.0/24 \\
+Education & 1 & 000002 & edu & 10.61.0.0/24 \\
+Agriculture & 3 & 000003 & agri & 10.62.0.0/24 \\
+General & 1 & 000004 & internet & 10.63.0.0/24 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Several properties of the testbed shape how its results should be read. (i) All four subscribers share the same QoS settings (5QI 9, ARP 8, 1\,Gb/s aggregate bit rate), so the core itself does not separate the slices; all differentiation comes from CARS-SF's transport queues, and rate decisions are not passed to the core's policy functions. (ii) Uplink shaping runs on a separate router, because shaping on the gNB's own interface caused its sockets to fail. (iii) Uplink packets on N3 are GTP-U encapsulated, so classification rules read the inner header at a fixed 44-byte offset, and each slice's queue hashes the inner port into 64 sub-flows; otherwise every packet of a slice would share one outer header and one FIFO. The 44-byte overhead is also excluded from the rate, so capacity means the same payload rate in both directions. (iv) The N3 path and the simulated radio add no propagation delay, so absolute delays are not comparable with the emulated network. (v) There is one UE per slice. Before and after every run, the testbed sends traffic through every slice and rebuilds itself if a slice is dead.
+
+\subsubsection{Faults}
+Three faults are injected. A \emph{fiber cut} takes the primary backhaul down at one third of the run and repairs it at two thirds. \emph{Backhaul degradation} adds 15\,ms of delay and 0.3\% loss per second from 20\% of the run and cuts the link at 70\%. \emph{Core-switch failure} takes the core switch down at one third of the run and restores it at two thirds. A repeated-cut fault applies two cut--repair cycles. On the 5G testbed the same faults act on the UPF's backhaul interfaces and routes.
+
+\subsubsection{Compared schedulers}
+Table~\ref{tab:schedulers} lists the schedulers. Each combines an allocator, a source of priorities and optional features. The main CARS-SF configuration is \emph{QoS-adaptive}. The most important baselines are \emph{DCH} (the earlier heuristic), \emph{QoS-blind} (no context) and \emph{No slicing}.
+
+\begin{table}[!t]
+\centering
+\caption{Schedulers compared in the evaluation}
+\label{tab:schedulers}
+\footnotesize
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{2.5cm}X}
+\toprule
+Name & Description \\
+\midrule
+No slicing & One FIFO queue shaped to $C$ \\
+Static equal & Fixed equal shares \\
+3GPP-style & Fixed URLLC/eMBB/mMTC shares (20/70/10\%) \\
+Proportional & Priority-weighted shares, ignoring demand \\
+DCH & Earlier demand--context heuristic (Eq.~\eqref{eq:guar}) \\
+DCH, no context & DCH with normal-day priorities throughout \\
+QoS-blind & QoS-aware allocator without any context \\
+QoS-aware & QoS-aware allocator with context (Eqs.~\eqref{eq:floor}--\eqref{eq:protected}) \\
+QoS-reactive & + replanning on the next second after an SLA risk \\
+QoS-adaptive & + demand, queue and clock prediction \\
+Oracle & Upper bound that reads the scripted timeline \\
+Residual RL & QoS-adaptive + PPO residual correction \\
+Safe residual RL & Residual RL + learned-plan acceptance rules \\
+Online residual RL & Residual correction learned online with CEM; ``no learning'' control explores without updating \\
+CEM/PPO priority & First-generation priority multipliers \\
+Closed loop (5G) & QoS-adaptive + residual RL on persistent violation \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsubsection{Metrics}
+The primary metric is the per-class SLA share (Eq.~\eqref{eq:share}) and its run-level mean and worst value. A \emph{transient} SLA share is the mean class SLA in the 10\,s after a context or load change. Continuity is measured by the core-bound \emph{outage}: the longest gap in delivered packets of flows served from the core cloud, measured from matched packets. Further metrics are healthcare loss, the number of applied reconfigurations, safety events (failed verifications, planned capacity or protected-minimum violations, safety-gate rejections) and \emph{starvation} (an active class below 0.1 SLA share while another class in the same direction is at or above 0.9).
+
+\subsubsection{Evaluation campaigns and procedure}
+Table~\ref{tab:campaigns} lists the campaigns. The \emph{final evaluation} on the emulated network was planned in advance. Its plan fixed the seeds (never used during development), studies, metrics, comparisons, statistical tests and decision rules, and forbade algorithm changes afterwards. It ran eight contended conditions (disaster, medical emergency, disaster and school at 1.5$\times$ load, harvest and school on a 50\,Mb/s link, and the rural-day and medical-night timelines) with nine schedulers (360 runs), three feasible conditions with four schedulers (60), four prediction workloads with four schedulers (80), SliceNet against address rules (20), online learning on and off (20), and extended resilience tests. One analysis-only correction was made afterwards: the transient metric initially missed load-change events, and fixing it added pairs to two claims without changing their verdicts. Emulated runs lasted 40\,s (45\,s for resilience and 60\,s for online learning); 5G runs lasted 60\,s. Offered load ranged from about 80 to 145\,Mb/s.
+
+\begin{table*}[!t]
+\centering
+\caption{Evaluation campaigns}
+\label{tab:campaigns}
+\footnotesize
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{4.2cm}>{\raggedright\arraybackslash}p{3.0cm}>{\raggedright\arraybackslash}p{3.2cm}X}
+\toprule
+Campaign & Environment & Seeds / runs & Role \\
+\midrule
+Broad characterisation (main study, ablation, sensitivity, resilience, in-loop classification, timelines) & Emulated, Linux bridges & 665 runs, one code version & Exploratory comparisons \\
+Contended development rounds v1--v4 & Emulated, Linux bridges & 4 rounds $\times$ 5 seeds, 40 pairs each & Each round exposed a defect fixed before the next (Table~\ref{tab:rounds}) \\
+Final predeclared evaluation & Emulated, Linux bridges & 5 fresh seeds; 540 runs & Primary claims C1--C11 and requirements R1--R3 \\
+OVS validation & Emulated, real OVS & 3 seeds; 33 runs & Actuation and recovery on OVS \\
+5G validation (predeclared) & Open5GS + UERANSIM & 5 fresh seeds; 160 runs & Integrated loop; claims V1--V5 \\
+Simulation & Learning simulators & disjoint train, validation and test seeds & Training and paired policy tests \\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+\begin{table}[!t]
+\centering
+\caption{Development rounds of the contended study}
+\label{tab:rounds}
+\footnotesize
+\begin{tabularx}{\linewidth}{lX}
+\toprule
+Round & Defect exposed and fix \\
+\midrule
+v1 & Strict priority starved best-effort TCP (general SLA share 0.0); burst headroom ignored under overload. Fix: anti-starvation guard; headroom under overload. \\
+v2 & A starved TCP slice's measured demand, and so its guard, collapsed (general 0.05). Fix: guard anchored on design demand. \\
+v3 & Residual RL could override the guard (general 0.04). Fix: residual bounded by the protected minimum. \\
+v4 & None (confirmatory). \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The contended study needed four development rounds on fresh seeds, because each of the first three exposed a real defect (Table~\ref{tab:rounds}). Only behaviour that broke a stated design requirement was fixed, each fix was covered by a regression test, and all rounds are kept. Agriculture's loss in emergencies was judged to follow the declared priorities and was not tuned away. Every run records its seed, configuration and the versions of the code and models; runs whose versions differ from the reference are excluded from the tables. Mininet 2.3.0, Python 3.12, scikit-learn 1.9, PyTorch 2.14 and Stable-Baselines3 2.9 were used on Linux kernel 7.0, with OVS 3.3.9 for the OVS runs. The host hardware was not recorded, so absolute run times are not reported.
+
+\subsection{Dataset and Classification Evaluation}
+\label{sec:eval-class}
+
+\subsubsection{Held-out measured traffic}
+The measured corpus had 4{,}697 flow windows from 18 collection runs. Whole run $\times$ device groups were held out, leaving 3{,}490 windows for training and 1{,}207 for testing (the CNN used 2{,}945 for training and 545 for validation, both from the training groups). Table~\ref{tab:slicenet} gives the results. The Random Forest reached a macro F1-score of 0.947 and an accuracy of 0.940; the 1D-CNN reached 0.858. Neither model abstained on any test window at the 0.5 threshold. The CNN stopped after 62 of 80 epochs, with its best validation loss at epoch 52. The simpler model was clearly better on this data.
+
+\begin{table*}[!t]
+\centering
+\caption{Service identification on 1{,}207 held-out measured windows (run $\times$ device groups held out)}
+\label{tab:slicenet}
+\footnotesize
+\begin{tabular}{lcccccc}
+\toprule
+Model & Macro F1 & Accuracy & F1 healthcare & F1 education & F1 agriculture & F1 general \\
+\midrule
+Random Forest (31 shape features) & \textbf{0.947} & \textbf{0.940} & 0.979 & 0.902 & 0.981 & 0.926 \\
+1D-CNN (packet sequence + shape) & 0.858 & 0.858 & 0.882 & 0.793 & 0.884 & 0.873 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+The errors are not random (Fig.~\ref{fig:confusion}). Almost all are between education and general (31 education windows predicted as general and 33 the other way), plus nine healthcare windows predicted as agriculture. Education's online examination and learning-management applications use the same web traffic model as general web browsing (Table~\ref{tab:apps}), so these flows genuinely look alike. Healthcare and agriculture both contain periodic sensors and uplink video, which explains the smaller confusion between them.
+
+\begin{figure}[!t]
+\centering
+\input{figures/confusion}
+\caption{Confusion matrix of the Random Forest on 1{,}207 held-out measured windows (counts). Most errors are between education and general, which share the web traffic model.}
+\label{fig:confusion}
+\end{figure}
+
+\subsubsection{Synthetic-to-measured transfer}
+The transfer study trained on synthetic records plus a growing share of measured training groups, always testing on held-out measured groups (Fig.~\ref{fig:transfer}). Trained on synthetic data alone, the Random Forest reached a macro F1 of only 0.104, worse than guessing among four classes. Adding 10\% of the measured groups raised it to 0.614, 25\% to 0.860, and 50\% to 0.898. A model trained only on measured data, using the same columns, reached 0.934. Synthetic data did not teach the model what measured traffic looks like. Its value lay in building and testing the pipeline.
+
+\begin{figure}[!t]
+\centering
+\input{figures/transfer}
+\caption{Synthetic-to-measured transfer. Without measured training data the classifier fails (0.104); performance comes almost entirely from measured groups.}
+\label{fig:transfer}
+\end{figure}
+
+\subsubsection{Identification inside the loop}
+In the final evaluation, SliceNet classified every flow with no address rules under the QoS-adaptive controller in the school and disaster scenarios (claim C10). Against address rules, the mean class SLA difference was $-0.004$ (95\% CI $[-0.014, 0.006]$), above the predeclared non-inferiority margin of $-0.02$. An earlier exploratory run of the same comparison found a median first decision after about 1.5\,s, with 89\% of flows correct at the first decision and 92\% after confirmed reclassification. These comparisons are small (10 pairs) and cover two scenarios. On the 5G testbed, the final class of 0.902 of 1{,}860 flows was correct (0.933 offline on a held-out collection seed, measured on windows); general was weakest at 0.681 and education next at 0.844, again the two classes that share the web model.
+
+\subsection{QoS and Service Differentiation Evaluation}
+\label{sec:eval-alloc}
+
+This subsection asks whether CARS-SF gives the four classes differentiated treatment that protects the critical class (Problem 2).
+
+\subsubsection{Slicing versus no slicing}
+In the broad characterisation study (five contexts, eight schedulers, five seeds), slicing protected healthcare: DCH reached a healthcare SLA share of 0.890 against 0.773 with no slicing ($\Delta = +0.117$, Wilcoxon $p = 0.001$, significant after Bonferroni correction; exploratory). It did not raise total weighted utility over no slicing, static equal shares or the 3GPP-style baseline. Slicing in this setting \emph{redistributes} capacity toward the critical class; it does not create capacity.
+
+\subsubsection{Which design elements matter}
+An ablation (three seeds per cell) removed one element at a time. Disabling capacity borrowing (strict mode) lowered weighted utility from 0.962 to 0.855 in the disaster scenario and from 0.865 to 0.789 in the school scenario, and raised school's healthcare 95th-percentile delay from 10.0\,ms to 165\,ms. Removing both borrowing and surplus redistribution lowered school's utility further, to 0.652. Removing fq\_codel or context made no clear difference with three seeds. Work conservation was the element with the clearest effect.
+
+\subsubsection{QoS-targeted allocation under contention}
+Table~\ref{tab:contended} gives each scheduler's mean over the eight contended conditions of the final evaluation, and Fig.~\ref{fig:classsla} shows healthcare and agriculture per condition for DCH and QoS-adaptive.
+
+\begin{table*}[!t]
+\centering
+\caption{Final evaluation, contended conditions: mean over eight conditions $\times$ five seeds. SLA columns are SLA shares; healthcare loss in \%; changes are applied reconfigurations per run.}
+\label{tab:contended}
+\footnotesize
+\begin{tabular}{lcccccccc}
+\toprule
+Scheduler & Mean class & Worst class & Healthcare & Education & Agriculture & General & Health. loss & Changes \\
+\midrule
+Static equal & 0.929 & 0.726 & 0.822 & 0.928 & 0.968 & 0.997 & 1.24 & 1.0 \\
+Proportional & 0.910 & 0.734 & 0.829 & 0.936 & 0.880 & 0.995 & 1.20 & 5.1 \\
+DCH & \textbf{0.932} & 0.744 & 0.823 & 0.953 & 0.967 & 0.984 & 1.23 & 9.5 \\
+QoS-blind & 0.931 & \textbf{0.779} & 0.850 & 0.926 & 0.960 & 0.988 & 0.60 & 10.3 \\
+QoS-aware & 0.915 & 0.758 & 0.863 & 0.938 & 0.871 & 0.989 & 0.54 & 9.6 \\
+QoS-reactive & 0.915 & 0.750 & 0.863 & 0.938 & 0.869 & 0.989 & 0.59 & 10.1 \\
+QoS-adaptive & 0.914 & 0.744 & 0.867 & 0.937 & 0.861 & 0.990 & 0.54 & 10.8 \\
+Residual RL & 0.914 & 0.765 & \textbf{0.872} & 0.959 & 0.867 & 0.961 & 0.49 & 11.7 \\
+Safe residual RL & 0.913 & 0.744 & 0.860 & 0.940 & 0.865 & 0.988 & 0.53 & 12.0 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{figure*}[!t]
+\centering
+\input{figures/classsla}
+
+\pgfplotslegendfromname{sharedleg}
+\caption{Healthcare and agriculture SLA share per contended condition in the final evaluation (mean of five seeds; error bars are 95\% CI half-widths). QoS-targeted allocation lifts healthcare in the three emergency conditions, while agriculture falls in the same conditions and healthcare drops in harvest on a 50\,Mb/s link.}
+\label{fig:classsla}
+\end{figure*}
+
+Three findings stand out. \textbf{First, healthcare improves in emergencies.} Compared with DCH, QoS-adaptive raised healthcare's SLA share from 0.77 to 0.92 in the disaster scenario, from 0.65 to 0.89 in the medical emergency and from 0.76 to 0.93 in the medical-night timeline, and healthcare loss averaged 0.54\% instead of 1.23\%. The mechanism is the burst headroom of Eq.~\eqref{eq:target}: healthcare video needs room above its mean rate, and the allocator provides it under the priority policy.
+
+\textbf{Second, the pooled improvement is not significant.} Over all eight conditions (claim C1), the healthcare gain was $+0.043$ (95\% CI $[-0.006, 0.093]$, $r = 0.37$, Holm-adjusted $p = 0.58$). Two conditions pull it down. On a 50\,Mb/s harvest link, healthcare fell from 1.00 under DCH to 0.71. Harvest is an everyday context with the proportional policy, so healthcare lost the same fraction of its burst room as every other slice. In round v4, which used the priority policy everywhere, the same condition had reached 0.94; the regression is reported rather than fixed because the plan forbade changes after it was frozen. At 1.5$\times$ disaster load the gain was negligible (0.48 to 0.50), because no allocation could carry the offered healthcare traffic.
+
+\textbf{Third, other classes pay.} Agriculture fell from 1.00 to between 0.68 and 0.80 in the three emergency conditions. The mean class SLA was 0.932 for DCH and 0.914 for QoS-adaptive, and the worst-class comparison (C2) was inconclusive ($-0.000$, 95\% CI $[-0.023, 0.022]$). This is the trade-off declared by the emergency priorities (healthcare 10--15 against agriculture 1).
+
+\subsubsection{Feasible demand and safety}
+When demand fit the link (normal, school and harvest at 100\,Mb/s), all schedulers performed similarly, with mean class SLA between 0.986 and 1.000. Requirement R1 required all four classes to reach 0.95 in every run in which every planning decision was \textsc{sla-feasible}. It passed narrowly: only the five normal-day runs qualified, because school's downlink demand (about 130\,Mb/s) exceeds the link and those runs were excluded by R1's own rule. Requirements R2 and R3 passed without exception. Across all 540 final runs there were no failed verifications, no planned capacity or protected-minimum violations and no safety-gate rejections of rule-based plans, and none of the 240 contended runs of the QoS-targeted schedulers starved a class.
+
+\subsubsection{Real Open vSwitch}
+The 33 OVS runs confirmed that the same queue actuation changes traffic outcomes on OVS ports. In the disaster scenario, healthcare SLA share rose from 0.50 with no slicing to 0.74 with static slicing and 0.86 with QoS-targeted slicing. In the school scenario, the worst class rose from 0.65 to 0.93 and 0.98. OVS's own queue mechanism applied and read back per-direction queues correctly. These runs predate the 5G closed-loop extensions, did not use SliceNet and used three seeds, so they serve as validation rather than primary evidence.
+
+\subsection{Context-Aware Allocation Evaluation}
+\label{sec:eval-context}
+
+This subsection asks whether context improves decisions when demand and importance change (Problem 3). The final evaluation separated conditions in which context should matter from those in which it should not.
+
+\textbf{Where context is informative (C3a).} In the emergencies and timelines, QoS-aware (with context) raised healthcare's SLA share over QoS-blind by $+0.032$ (95\% CI $[0.013, 0.050]$, $r = 0.80$, Holm $p = 0.023$). This claim is supported. Context helps here because it switches the degradation policy to priority and raises healthcare's weight, so healthcare is served first when its direction is overloaded.
+
+\textbf{Right after a change (C3b).} Context did not help in the 10\,s after a change: $-0.001$ (95\% CI $[-0.023, 0.022]$). Measurements catch up within one control interval, so knowing the context in advance gave no transient benefit.
+
+\textbf{Where demand fits (C4).} Context made no difference, as designed: $+0.001$ (95\% CI $[-0.002, 0.004]$), inside the predeclared equivalence margin of $\pm 0.01$.
+
+\textbf{Context has a cost.} QoS-blind had a higher mean class SLA (0.931) and worst-class SLA (0.779) than QoS-aware (0.915 and 0.758; Table~\ref{tab:contended}), because ignoring the emergency priorities spread the burst room more evenly. The broad characterisation study likewise found no utility gain for DCH over DCH without context ($-0.0016$, $p = 0.40$). Context protects the critical class at the expense of others, and only when its direction is overloaded.
+
+\textbf{Reaction and prediction (C5, C6).} Replanning within one second of an SLA risk did not improve transient SLA over replanning every five seconds ($+0.002$, 95\% CI $[-0.003, 0.007]$). Prediction did not improve on reaction, either right after changes ($-0.002$) or overall ($-0.001$), and even the oracle that read the scripted timeline did not beat reaction. A forecast-quality analysis over 1{,}920 decisions explains part of this. The plain reactive estimate (the latest interval mean) had the lowest mean absolute error (6.8\,Mb/s), against 7.5\,Mb/s for ramp extrapolation and 8.1\,Mb/s for Holt's method. With one-second telemetry and five-second planning, the latest measurement was already the best forecast available, and queue borrowing absorbed short mismatches.
